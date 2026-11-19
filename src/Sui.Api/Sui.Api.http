@@ -1,11 +1,71 @@
-@Sui.Api_HostAddress = http://localhost:5025
+# Pruebas manuales de la API desde Visual Studio.
+# Arranca Sui.Api (F5) y pulsa "Enviar solicitud" sobre cada bloque, en orden.
+# Cambia @email antes de empezar si ya registraste ese email.
 
-GET {{Sui.Api_HostAddress}}/openapi/v1.json
-Accept: application/json
+@api = https://localhost:7120
+@email = prueba@sui.test
+@password = contrasena-de-prueba-123
 
-###
+### 1. Registro
+POST {{api}}/api/auth/register
+Content-Type: application/json
 
-GET {{Sui.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+{ "email": "{{email}}", "password": "{{password}}" }
 
-###
+### 2. Login como web (el refresh token llega en una cookie HttpOnly)
+# @name webLogin
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}", "client": "Web" }
+
+### 3. El agente del PC se registra (sin cuenta)
+# @name device
+POST {{api}}/api/devices/register
+Content-Type: application/json
+
+{ "name": "PC de pruebas" }
+
+### 4. La web vincula el PC ("Vincular este PC")
+POST {{api}}/api/devices/claim
+Authorization: Bearer {{webLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "claimToken": "{{device.response.body.$.claimToken}}" }
+
+### 5. La web pide un código de emparejamiento
+# @name pairing
+POST {{api}}/api/pairing/sessions
+Authorization: Bearer {{webLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "deviceId": "{{device.response.body.$.deviceId}}" }
+
+### 6. Login como móvil (el refresh token llega en el cuerpo)
+# @name mobileLogin
+POST {{api}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}", "client": "Mobile" }
+
+### 7. El celular canjea el código
+# @name link
+POST {{api}}/api/pairing/redeem
+Authorization: Bearer {{mobileLogin.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "code": "{{pairing.response.body.$.code}}" }
+
+### 8. Estado (desde la web)
+GET {{api}}/api/pairing/status
+Authorization: Bearer {{webLogin.response.body.$.accessToken}}
+
+### 9. Desconectar
+POST {{api}}/api/pairing/links/{{link.response.body.$.id}}/revoke
+Authorization: Bearer {{webLogin.response.body.$.accessToken}}
+
+### 10. Renovar el token del móvil
+POST {{api}}/api/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{mobileLogin.response.body.$.refreshToken}}" }
