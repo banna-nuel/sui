@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+
+  <PropertyGroup>
+    <!-- Comando que Visual Studio ejecuta al iniciar este proyecto (F5). -->
+    <StartupCommand>npm run dev</StartupCommand>
+    <!--
+      No se ejecuta "npm run build" en cada compilación: durante el desarrollo Vite sirve
+      los archivos directamente. La compilación de producción se hace al publicar.
+    -->
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist</BuildOutputFolder>
+  </PropertyGroup>
+
+</Project>

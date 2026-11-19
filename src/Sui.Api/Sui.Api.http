@@ -1,0 +1,11 @@
+@Sui.Api_HostAddress = http://localhost:5025
+
+GET {{Sui.Api_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{Sui.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

@@ -1,0 +1,16 @@
+[
+  {
+    "Name": "Sui (API + Web)",
+    "Projects": [
+      {
+        "Path": "src\\Sui.Api\\Sui.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "src\\Sui.Web\\Sui.Web.esproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
