@@ -7,9 +7,17 @@
     <IsPackable>false</IsPackable>
     <!-- xUnit v3: los proyectos de prueba son ejecutables. -->
     <OutputType>Exe</OutputType>
+    <!--
+      xUnit1051 sugiere pasar TestContext.Current.CancellationToken a cada llamada asíncrona.
+      Se desactiva para que las pruebas se lean más fácilmente; todas tienen tiempos de espera propios.
+    -->
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
