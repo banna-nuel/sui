@@ -125,4 +125,86 @@ Los detalles de implementación están en la sección 6.
 
 ## 6. Backend (Fase 1)
 
-*(Se completa en la Fase 1.)*
+### 6.1 Organización de `Sui.Api`
+
+| Carpeta | Contenido |
+|---|---|
+| `Auth/` | Registro, login, refresh, logout (`AuthService`, `AuthEndpoints`, cookie del refresh token) |
+| `Devices/` | Registro del agente, vinculación del PC y token del PC (`DeviceService`, `DeviceEndpoints`) |
+| `Pairing/` | Códigos de emparejamiento, canje, enlaces y estado (`PairingService`, `LinkService`, `PairingCode`, `FailedAttemptTracker`) |
+| `Realtime/` | Hub de presencia (`PresenceHub`), quién está conectado (`PresenceTracker`) y envío de eventos (`PresenceNotifier`) |
+| `Security/` | Tokens JWT, hashes HMAC, claims y políticas de autorización |
+| `Data/` | `SuiDbContext`, entidades, migraciones y configuración del proveedor |
+| `Common/` | Errores uniformes (ProblemDetails), validación, auditoría y mapeo a DTOs |
+| `Setup/` | CORS, límites de peticiones y OpenAPI/Swagger |
+
+Los endpoints son Minimal APIs agrupadas por funcionalidad. Los errores esperados se lanzan como `SuiException` (catálogo en `Common/SuiException.cs`) y un único manejador los convierte en ProblemDetails con un `code` estable (`Sui.Shared/Errors/ErrorCodes.cs`).
+
+### 6.2 Endpoints
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /api/auth/register` | Cualquiera | Crea una cuenta |
+| `POST /api/auth/login` | Cualquiera | Inicia sesión (`client`: `Web` o `Mobile`) |
+| `POST /api/auth/refresh` | Cualquiera con refresh token | Rota el refresh token y emite un token de acceso nuevo |
+| `POST /api/auth/logout` | Cualquiera con refresh token | Cierra la sesión y revoca su enlace, si lo hay |
+| `POST /api/devices/register` | Agente (anónimo) | Registra un PC; devuelve id, secreto y token de vinculación |
+| `POST /api/devices/token` | Agente | Cambia id y secreto por un token de acceso de PC |
+| `POST /api/devices/claim` | Usuario | Vincula el PC a la cuenta ("Vincular este PC") |
+| `POST /api/pairing/sessions` | Usuario (web) | Genera código y QR para un PC |
+| `POST /api/pairing/redeem` | Usuario (solo móvil) | Canjea el código y crea el enlace |
+| `POST /api/pairing/links/{id}/revoke` | Usuario | Desconecta un enlace |
+| `GET /api/pairing/status` | Usuario | PCs, en línea o no, enlace activo y código pendiente |
+| Hub `/hubs/presence` | Usuario o PC | Eventos `DevicePresenceChanged` y `LinkStatusChanged` |
+
+Los endpoints del agente para vincular PCs (`/api/devices/*`) son el lado API de la sección 3. Se construyeron en la Fase 1 porque sin un PC vinculado no se puede generar un código. El cliente del agente y la página `/vincular` llegan en las Fases 2 y 3.
+
+### 6.3 Modelo de datos
+
+Entidades de la sección 6 del prompt, con estos ajustes:
+
+- **`UserSession` (nueva):** una sesión iniciada en un cliente (web o celular). Agrupa sus refresh tokens. `Link.MobileSessionId` apunta a la sesión móvil que canjeó el código, así que cerrar sesión en el celular revoca su enlace.
+- **`RefreshToken` (nueva):** refresh tokens rotativos (solo el hash).
+- **`Device`:** `UserId` es opcional (null hasta que se vincula) y tiene `ClaimTokenHash` y `ClaimTokenExpiresAt` para la vinculación. `Status` es el ciclo de vida (`Unclaimed`, `Active`, `Paused`). "En línea" no se guarda: sale de las conexiones al hub.
+- **`PairingSession`:** en lugar de un booleano "usada", `Status` (`Active`, `Used`, `Replaced`) y `UsedAt`. Expirado se calcula con `ExpiresAt`.
+- **`CommandRecord`:** "confirmado por" es `ConfirmedBySessionId` más `ConfirmedAt`.
+- **`AuditLog`:** `UserId` opcional (eventos anónimos) y sin clave foránea, para conservar el registro.
+- Ids `Guid` versión 7 (ordenables por fecha). Fechas `DateTime` siempre en UTC (conversor en `Data/UtcDateTimeConverter.cs`). Enums guardados como texto.
+
+**Portabilidad a PostgreSQL:** sin SQL específico de SQLite. Cambiar de proveedor es agregar `Npgsql.EntityFrameworkCore.PostgreSQL`, un `case "Postgres"` en `Data/DatabaseSetup.cs` y la cadena de conexión. Las migraciones de EF Core son específicas de cada proveedor: en la Fase 8 se generará una migración inicial para PostgreSQL.
+
+### 6.4 Autenticación
+
+- Contraseñas: `PasswordHasher` de ASP.NET Core Identity (PBKDF2). Mínimo 10 caracteres y máximo 128, sin reglas de composición.
+- **Token de acceso:** JWT HS256 de 15 minutos. Claims: `sub` (usuario o PC), `sui_actor` (`user` o `device`), `sid` (sesión) y `sui_client` (`Web` o `Mobile`).
+- **Refresh token:** 256 bits aleatorios, 30 días y **rotativo**. Cada uso lo invalida y emite otro. Si llega uno ya usado, se asume robo y se revoca la sesión entera, incluido el enlace del celular.
+- **Web: refresh token en cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`**, y el token de acceso solo en memoria. Motivo: un script inyectado (XSS) no puede leer la cookie, así que no puede robar la sesión larga. `SameSite=Strict` bloquea el envío desde otros sitios (CSRF). Requisito: la web y la API deben estar en el mismo sitio. En desarrollo lo garantiza el proxy de Vite; en producción, mismo dominio o subdominios (Fase 8).
+- **Móvil:** refresh token en el cuerpo, para guardarlo en `SecureStorage`.
+- **Agente:** `deviceId` + secreto, que se cambian por un token de PC de 15 minutos.
+- SignalR: el token viaja en la query `access_token` solo en `/hubs/presence`. El log de hosting de ASP.NET Core está en `Warning`, así que esas URLs no se registran.
+- Claves: `Jwt:SigningKey` y `Security:HashingKey` van en secretos de usuario (desarrollo) o variables de entorno (producción). Si faltan, la API no arranca y dice cuál falta.
+
+### 6.5 Emparejamiento: reglas implementadas
+
+- Código: 8 caracteres del alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (31 símbolos, sin 0/O ni 1/I/L), generado con `RandomNumberGenerator`.
+- Se guarda **solo el hash HMAC-SHA256 con una clave del servidor** (`Security:HashingKey`). Con un hash sin clave, alguien con una copia de la base podría probar los ~852 mil millones de códigos posibles en poco tiempo; con la clave fuera de la base, no.
+- Vale 5 minutos, es de un solo uso, generar otro lo invalida y el código de otra cuenta se trata como inexistente.
+- **Límite de intentos:** 5 fallos en 15 minutos por usuario **y** por IP bloquean el canje, incluso con un código correcto, hasta que pasa la ventana (`429` con `Retry-After`). Además hay un límite general de peticiones por minuto.
+- Concurrencia: `Status` es token de concurrencia. Si dos celulares canjean el mismo código a la vez, solo uno gana.
+- En la v1, un PC tiene un celular enlazado y un celular un PC: canjear un código nuevo revoca los enlaces anteriores de ese PC y de esa sesión móvil, y avisa por el hub.
+
+### 6.6 Presencia en tiempo real
+
+- Grupos de SignalR: `user:{id}` (todas las sesiones del usuario: web y celular) y `device:{id}` (el agente).
+- PC en línea: al menos una conexión del agente al hub. Al conectarse la primera o desconectarse la última se avisa al grupo del usuario y se actualiza `LastSeenAt`.
+- Celular conectado: al menos una conexión de esa sesión móvil. Se avisa al usuario y al PC del enlace.
+- Revocar un enlace (desde la web, el celular, un logout o una detección de robo) envía `LinkStatusChanged` con `Revoked` al usuario y al PC al instante. El hub verifica que la sesión del usuario siga activa al conectarse y rechaza PCs sin dueño.
+- El estado de presencia vive en memoria (`PresenceTracker`): con varias instancias de la API (Fase 8) habrá que usar Azure SignalR Service o un backplane.
+
+### 6.7 Seguridad transversal
+
+- CORS: solo los orígenes de `WebApp:AllowedOrigins`, con credenciales.
+- Límites de peticiones por minuto: autenticación y PCs por IP; emparejamiento por usuario.
+- Errores uniformes: ProblemDetails con `code`. Los errores inesperados devuelven un 500 genérico y se registran sin datos de la petición.
+- Auditoría (`AuditLogs`): registros, logins (también fallidos), cierres de sesión, detección de reutilización de refresh tokens, registro y vinculación de PCs, códigos creados, canjes (también fallidos), bloqueos y revocaciones. Nunca se guardan contraseñas, tokens ni códigos.
+- HSTS y redirección a HTTPS fuera de desarrollo.

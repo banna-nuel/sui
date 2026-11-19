@@ -33,6 +33,24 @@ Todo se hace desde Visual Studio, sin escribir comandos.
 
 ---
 
+## 2.1 Secretos de desarrollo (claves de la API)
+
+La API necesita dos claves secretas que **no están en el repositorio**: `Jwt:SigningKey` (firma los tokens) y `Security:HashingKey` (calcula los hashes de códigos y tokens). En desarrollo viven en los **secretos de usuario** de .NET, fuera de la carpeta del proyecto.
+
+- **En este PC ya están configuradas**: se generaron al azar en la Fase 1.
+- **En otro PC o si se borran**, la API no arranca y el mensaje dice qué clave falta. Para crearlas: clic derecho en el proyecto `Sui.Api` > **Administrar secretos de usuario**. Se abre `secrets.json`; pega esto y cambia los valores por dos textos largos y aleatorios (al menos 32 caracteres cada uno):
+
+```json
+{
+  "Jwt:SigningKey": "pon-aqui-un-texto-largo-y-aleatorio-de-al-menos-32-caracteres",
+  "Security:HashingKey": "pon-aqui-otro-texto-largo-y-aleatorio-distinto-del-anterior"
+}
+```
+
+Cambiar `Security:HashingKey` invalida los códigos, las sesiones y los PCs registrados. En desarrollo basta con borrar la base de datos (sección 4.2).
+
+---
+
 ## 3. Arrancar API + Web con F5
 
 La solución trae un perfil de arranque múltiple guardado en `Sui.slnLaunch`.
@@ -62,9 +80,22 @@ Configúralo a mano: clic derecho en la solución > **Configurar proyectos de in
 
 ---
 
-## 4. Pruebas
+## 4. Probar la API
 
-**Prueba > Explorador de pruebas > Ejecutar todas.** Los proyectos de prueba están en la carpeta `tests` de la solución.
+### 4.1 Swagger y el archivo `.http`
+
+- Al arrancar `Sui.Api` con F5 se abre **Swagger** en https://localhost:7120/swagger. Ahí están todos los endpoints. Para los protegidos: haz login, copia `accessToken`, pulsa **Authorize** y pégalo.
+- Más cómodo: abre `src/Sui.Api/Sui.Api.http` en Visual Studio y pulsa **Enviar solicitud** en cada bloque, en orden (registro, login, registrar y vincular el PC, generar código, login móvil, canjear, estado, desconectar). Los tokens pasan de una petición a la siguiente solos.
+
+### 4.2 Base de datos de desarrollo
+
+- Archivo SQLite `src/Sui.Api/sui-dev.db`. Se crea y se migra sola al arrancar la API en desarrollo, y está excluida de git.
+- Para empezar de cero: detén la API y borra `sui-dev.db` (y `sui-dev.db-shm` y `sui-dev.db-wal` si existen).
+- Migraciones nuevas (solo para quien desarrolla): la herramienta `dotnet-ef` está declarada en `dotnet-tools.json` y se instala para este repositorio, no para todo el sistema.
+
+### 4.3 Pruebas automáticas
+
+**Prueba > Explorador de pruebas > Ejecutar todas.** Los proyectos de prueba están en la carpeta `tests` de la solución. No necesitan los secretos de usuario ni la base de desarrollo: usan sus propias claves de prueba y SQLite en memoria.
 
 ---
 
