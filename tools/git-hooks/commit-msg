@@ -1,0 +1,20 @@
+#!/bin/sh
+# Hook commit-msg de Sui.
+# Quita del mensaje de commit cualquier atribución a herramientas de IA:
+#   - trailers "Co-Authored-By" que mencionen a Claude o a Anthropic,
+#   - líneas "Claude-Session:",
+#   - líneas "Generated with ... Claude ..." (por ejemplo "Generated with Claude Code").
+# No distingue mayúsculas. Deja intacto todo lo demás, incluidos coautores humanos.
+#
+# Instalación (una vez por clon): copiar este archivo a .git/hooks/commit-msg.
+
+msg_file="$1"
+tmp_file="$msg_file.sui-tmp"
+
+sed -E \
+    -e '/^[[:space:]]*co-authored-by:.*(claude|anthropic)/Id' \
+    -e '/^[[:space:]]*claude-session:/Id' \
+    -e '/generated with .*claude/Id' \
+    "$msg_file" |
+    sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "$tmp_file" &&
+    mv "$tmp_file" "$msg_file"

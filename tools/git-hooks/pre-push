@@ -1,0 +1,74 @@
+#!/bin/sh
+# Hook pre-push de Sui. Bloquea el push si:
+#   1. se intenta subir una rama backup/*;
+#   2. algún commit nuevo tiene atribución de IA (claude, anthropic, co-authored-by,
+#      claude-session, generated with) en autor, committer o mensaje;
+#   3. algún commit nuevo tiene un autor o committer distinto de la identidad configurada;
+#   4. el árbol que se sube contiene rutas prohibidas (bases SQLite, node_modules, bin, obj,
+#      secrets.json, .env, settings.local.json) o algo con forma de secreto.
+#
+# Instalación (una vez por clon): copiar este archivo a .git/hooks/pre-push.
+
+remote_name="$1"
+zero="0000000000000000000000000000000000000000"
+user_email="$(git config user.email)"
+failed=0
+
+fail() {
+    echo "pre-push: $1" >&2
+    failed=1
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    # Borrado de una rama remota: no hay nada que revisar.
+    [ "$local_sha" = "$zero" ] && continue
+
+    case "$remote_ref" in
+        refs/heads/backup/*) fail "no se suben ramas de respaldo ($remote_ref)."; continue ;;
+    esac
+
+    # Commits que el remoto todavía no tiene.
+    if [ "$remote_sha" = "$zero" ]; then
+        commits="$(git rev-list "$local_sha" --not --remotes="$remote_name")"
+    else
+        commits="$(git rev-list "$remote_sha..$local_sha")"
+    fi
+
+    for commit in $commits; do
+        short="$(git log -1 --format=%h "$commit")"
+
+        if git log -1 --format='%an%n%ae%n%cn%n%ce%n%B' "$commit" |
+            grep -qiE 'claude|anthropic|co-authored-by|claude-session|generated with'; then
+            fail "el commit $short tiene atribución de IA en autor, committer o mensaje."
+        fi
+
+        for email in $(git log -1 --format='%ae %ce' "$commit"); do
+            [ "$email" != "$user_email" ] && fail "el commit $short tiene un autor o committer ajeno."
+        done
+    done
+
+    forbidden_paths="$(git ls-tree -r --name-only "$local_sha" |
+        grep -E '(^|/)(node_modules|bin|obj)/|\.db(-shm|-wal)?$|(^|/)secrets\.json$|(^|/)\.env$|settings\.local\.json$')"
+    [ -n "$forbidden_paths" ] && fail "rutas que no deben subirse:
+$forbidden_paths"
+
+    secret_hits="$(git grep -I -n -E \
+        -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' \
+        -e 'ghp_[A-Za-z0-9]{36}' \
+        -e 'github_pat_[A-Za-z0-9_]{20,}' \
+        -e 'sk-(ant-)?[A-Za-z0-9_-]{24,}' \
+        -e 'AKIA[0-9A-Z]{16}' \
+        -e 'AccountKey=[A-Za-z0-9+/]{20,}' \
+        -e '(Password|Pwd)=[^;"[:space:]]{4,}' \
+        -e '"(Jwt:SigningKey|Security:HashingKey|SigningKey|HashingKey)"[[:space:]]*:[[:space:]]*"[A-Za-z0-9+/]{40,}={0,2}"' \
+        "$local_sha" -- . ':(exclude)tools/git-hooks/pre-push')"
+    [ -n "$secret_hits" ] && fail "posibles secretos:
+$secret_hits"
+done
+
+if [ "$failed" -ne 0 ]; then
+    echo "pre-push: push cancelado. Corrige lo anterior y vuelve a intentarlo." >&2
+    exit 1
+fi
+
+exit 0
