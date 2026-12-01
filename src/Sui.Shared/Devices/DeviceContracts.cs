@@ -52,6 +52,9 @@ public sealed record DeviceTokenRequest
 
 public sealed record DeviceTokenResponse(string AccessToken, DateTime ExpiresAt);
 
+/// <summary>Lo que muestra la página /vincular antes de pulsar el botón. No consume el token.</summary>
+public sealed record ClaimInfoResponse(string DeviceName, DateTime ExpiresAt);
+
 public sealed record DeviceDto(
     Guid Id,
     string Name,

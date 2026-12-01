@@ -49,6 +49,8 @@ public sealed record LinkDto(
 
 public sealed record PendingPairingDto(Guid SessionId, DateTime ExpiresAt);
 
+public sealed record DisconnectAllResponse(int RevokedLinks);
+
 public sealed record DeviceOverviewDto(
     DeviceDto Device,
     LinkDto? ActiveLink,

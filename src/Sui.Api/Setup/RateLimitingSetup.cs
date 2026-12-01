@@ -19,8 +19,11 @@ public sealed class RateLimitOptions
     /// <summary>Registro del agente y emisión de tokens de PC. Por IP.</summary>
     public int DevicesPerMinute { get; set; } = 10;
 
-    /// <summary>Endpoints de emparejamiento. Por usuario.</summary>
+    /// <summary>Generar y canjear códigos de emparejamiento. Por usuario.</summary>
     public int PairingPerMinute { get; set; } = 20;
+
+    /// <summary>Consultas y acciones de una cuenta con sesión iniciada (dashboard). Por usuario.</summary>
+    public int AccountPerMinute { get; set; } = 120;
 }
 
 public static class RateLimitPolicies
@@ -28,6 +31,7 @@ public static class RateLimitPolicies
     public const string Auth = "auth";
     public const string Devices = "devices";
     public const string Pairing = "pairing";
+    public const string Account = "account";
 }
 
 /// <summary>
@@ -52,6 +56,8 @@ public static class RateLimitingSetup
                 PerMinute(context, ByIp(context), limits => limits.DevicesPerMinute));
             options.AddPolicy(RateLimitPolicies.Pairing, context =>
                 PerMinute(context, ByUserOrIp(context), limits => limits.PairingPerMinute));
+            options.AddPolicy(RateLimitPolicies.Account, context =>
+                PerMinute(context, ByUserOrIp(context), limits => limits.AccountPerMinute));
         });
 
         return services;

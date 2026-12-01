@@ -28,6 +28,13 @@ public class OpenApiTests(DevelopmentSuiApiFactory factory) : IClassFixture<Deve
             "/api/pairing/redeem",
             "/api/pairing/links/{linkId}/revoke",
             "/api/pairing/status",
+            "/api/pairing/disconnect-all",
+            "/api/auth/me",
+            "/api/devices",
+            "/api/devices/claim-info",
+            "/api/devices/{deviceId}/pause",
+            "/api/devices/{deviceId}/resume",
+            "/api/activity",
         ];
 
         Assert.All(expected, path => Assert.Contains(path, paths));

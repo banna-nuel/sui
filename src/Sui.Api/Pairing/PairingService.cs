@@ -58,6 +58,11 @@ public sealed class PairingService(
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId && d.UserId == userId)
             ?? throw Errors.DeviceNotFound();
 
+        if (device.Status == DeviceStatus.Paused)
+        {
+            throw Errors.DevicePaused();
+        }
+
         if (device.Status != DeviceStatus.Active)
         {
             throw Errors.DeviceNotActive();
@@ -185,8 +190,8 @@ public sealed class PairingService(
     }
 
     /// <summary>
-    /// Un código solo sirve si está activo, no expiró y es de un PC del mismo usuario.
-    /// El código de otra cuenta se trata igual que uno inexistente.
+    /// Un código solo sirve si está activo, no expiró y es de un PC activo (no en pausa)
+    /// del mismo usuario. El código de otra cuenta se trata igual que uno inexistente.
     /// </summary>
     private async Task<PairingSession?> FindRedeemableSessionAsync(Guid userId, string code)
     {
@@ -198,7 +203,8 @@ public sealed class PairingService(
             .Where(p => p.CodeHash == hash
                 && p.Status == PairingSessionStatus.Active
                 && p.ExpiresAt > now
-                && p.Device.UserId == userId)
+                && p.Device.UserId == userId
+                && p.Device.Status == DeviceStatus.Active)
             .FirstOrDefaultAsync();
     }
 

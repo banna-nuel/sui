@@ -1,3 +1,4 @@
+using Sui.Shared.Devices;
 using Sui.Shared.Pairing;
 
 namespace Sui.Shared.Realtime;
@@ -17,7 +18,12 @@ public interface IPresenceClient
     Task DevicePresenceChanged(DevicePresenceEvent change);
 
     Task LinkStatusChanged(LinkStatusEvent change);
+
+    Task DeviceStatusChanged(DeviceStatusEvent change);
 }
+
+/// <summary>El PC se pausó o se reanudó.</summary>
+public sealed record DeviceStatusEvent(Guid DeviceId, DeviceStatus Status);
 
 /// <summary>El PC se conectó o se desconectó.</summary>
 public sealed record DevicePresenceEvent(Guid DeviceId, bool IsOnline, DateTime? LastSeenAt);

@@ -47,6 +47,15 @@ public static class Errors
     public static SuiException DeviceNotActive() =>
         new(StatusCodes.Status409Conflict, ErrorCodes.DeviceNotActive, "El PC no está activo.");
 
+    public static SuiException DevicePaused() =>
+        new(StatusCodes.Status409Conflict, ErrorCodes.DevicePaused, "El agente del PC está en pausa. Reanúdalo para emparejar un celular.");
+
+    public static SuiException ClaimTokenExpired() =>
+        new(StatusCodes.Status400BadRequest, ErrorCodes.DeviceClaimTokenExpired, "El enlace para vincular el PC venció. Vuelve a abrirlo desde el PC.");
+
+    public static SuiException DeviceAlreadyClaimed() =>
+        new(StatusCodes.Status409Conflict, ErrorCodes.DeviceAlreadyClaimed, "Este enlace ya se usó: el PC ya está vinculado.");
+
     public static SuiException InvalidPairingCode() =>
         new(StatusCodes.Status400BadRequest, ErrorCodes.PairingInvalidCode, "Código inválido o expirado.");
 

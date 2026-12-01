@@ -19,6 +19,9 @@ public static class ErrorCodes
     public const string DeviceInvalidCredentials = "device.invalid_credentials";
     public const string DeviceNotFound = "device.not_found";
     public const string DeviceNotActive = "device.not_active";
+    public const string DevicePaused = "device.paused";
+    public const string DeviceClaimTokenExpired = "device.claim_token_expired";
+    public const string DeviceAlreadyClaimed = "device.already_claimed";
 
     public const string PairingInvalidCode = "pairing.invalid_code";
     public const string PairingTooManyAttempts = "pairing.too_many_attempts";

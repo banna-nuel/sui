@@ -34,6 +34,29 @@ public sealed class LinkService(
         return link.ToDto(presence);
     }
 
+    /// <summary>"Desconectar todo": revoca todos los enlaces activos de la cuenta. Repetirlo no da error.</summary>
+    public async Task<DisconnectAllResponse> DisconnectAllAsync(Guid userId)
+    {
+        var links = await db.Links
+            .Where(l => l.Device.UserId == userId && l.Status == LinkStatus.Active)
+            .ToListAsync();
+
+        foreach (var link in links)
+        {
+            MarkRevoked(link, "disconnect_all");
+        }
+
+        audit.Record(AuditEvents.DisconnectAll, userId, $"links={links.Count}");
+        await db.SaveChangesAsync();
+
+        foreach (var link in links)
+        {
+            await notifier.LinkStatusChangedAsync(userId, link.ToStatusEvent(presence));
+        }
+
+        return new DisconnectAllResponse(links.Count);
+    }
+
     /// <summary>Revoca los enlaces activos de una sesión móvil (al cerrar sesión o si se detecta robo).</summary>
     public async Task RevokeAllForSessionAsync(Guid userId, Guid sessionId, string reason)
     {
@@ -60,11 +83,29 @@ public sealed class LinkService(
         }
     }
 
+    /// <summary>Los PCs de la cuenta con su enlace activo y su código pendiente (si los hay).</summary>
+    public async Task<IReadOnlyList<DeviceOverviewDto>> GetDeviceOverviewsAsync(Guid userId)
+    {
+        var (overviews, _) = await LoadOverviewsAsync(userId);
+        return overviews;
+    }
+
     /// <summary>
-    /// Estado completo de la cuenta: sus PCs, el enlace activo y el código pendiente de cada uno,
+    /// Estado completo de la cuenta: sus PCs (como <see cref="GetDeviceOverviewsAsync"/>)
     /// y el enlace de la sesión que pregunta.
     /// </summary>
     public async Task<PairingStatusResponse> GetStatusAsync(Guid userId, Guid sessionId)
+    {
+        var (overviews, activeLinks) = await LoadOverviewsAsync(userId);
+
+        var currentSessionLink = activeLinks
+            .FirstOrDefault(l => l.MobileSessionId == sessionId)?
+            .ToDto(presence);
+
+        return new PairingStatusResponse(overviews, currentSessionLink);
+    }
+
+    private async Task<(List<DeviceOverviewDto> Overviews, List<Link> ActiveLinks)> LoadOverviewsAsync(Guid userId)
     {
         var now = Now;
 
@@ -85,7 +126,7 @@ public sealed class LinkService(
                 && p.ExpiresAt > now)
             .ToListAsync();
 
-        var overview = devices
+        var overviews = devices
             .Select(device => new DeviceOverviewDto(
                 device.ToDto(presence),
                 activeLinks.FirstOrDefault(l => l.DeviceId == device.Id)?.ToDto(presence),
@@ -95,11 +136,7 @@ public sealed class LinkService(
                     .FirstOrDefault()))
             .ToList();
 
-        var currentSessionLink = activeLinks
-            .FirstOrDefault(l => l.MobileSessionId == sessionId)?
-            .ToDto(presence);
-
-        return new PairingStatusResponse(overview, currentSessionLink);
+        return (overviews, activeLinks);
     }
 
     private void MarkRevoked(Link link, string reason)

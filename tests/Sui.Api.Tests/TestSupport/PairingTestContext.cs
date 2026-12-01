@@ -4,6 +4,7 @@ using Microsoft.Extensions.Time.Testing;
 using Sui.Api.Common;
 using Sui.Api.Data;
 using Sui.Api.Data.Entities;
+using Sui.Api.Devices;
 using Sui.Api.Pairing;
 using Sui.Api.Realtime;
 using Sui.Api.Security;
@@ -69,6 +70,26 @@ public sealed class PairingTestContext : IAsyncDisposable
     {
         await using var db = Database.CreateContext();
         var service = new LinkService(db, Presence, Notifier, CreateAudit(db), Time);
+        return await operation(service);
+    }
+
+    /// <summary>Ejecuta una operación del servicio de PCs con su propio contexto de base de datos.</summary>
+    public async Task<T> WithDevicesAsync<T>(Func<DeviceService, Task<T>> operation)
+    {
+        await using var db = Database.CreateContext();
+        var tokens = new AccessTokenIssuer(
+            Options.Create(new JwtOptions { SigningKey = "clave-jwt-para-pruebas-unitarias-de-32-caracteres" }), Time);
+        var service = new DeviceService(
+            db,
+            Hasher,
+            tokens,
+            Presence,
+            Notifier,
+            CreateAudit(db),
+            Time,
+            Options.Create(new DeviceOptions()),
+            Options.Create(new WebAppOptions { BaseUrl = "https://sui.test" }));
+
         return await operation(service);
     }
 
@@ -145,6 +166,18 @@ public sealed class RecordingPresenceNotifier : IPresenceNotifier
     public List<LinkStatusEvent> LinkEvents { get; } = [];
 
     public List<DevicePresenceEvent> DeviceEvents { get; } = [];
+
+    public List<DeviceStatusEvent> StatusEvents { get; } = [];
+
+    public Task DeviceStatusChangedAsync(Guid ownerUserId, DeviceStatusEvent change)
+    {
+        lock (_lock)
+        {
+            StatusEvents.Add(change);
+        }
+
+        return Task.CompletedTask;
+    }
 
     public Task DevicePresenceChangedAsync(Guid ownerUserId, DevicePresenceEvent change)
     {

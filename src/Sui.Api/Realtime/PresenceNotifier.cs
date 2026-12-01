@@ -11,6 +11,9 @@ public interface IPresenceNotifier
 
     /// <summary>Avisa al dueño (web y celular) y al PC de un cambio en un enlace.</summary>
     Task LinkStatusChangedAsync(Guid ownerUserId, LinkStatusEvent change);
+
+    /// <summary>Avisa al dueño (web y celular) y al PC de que el PC se pausó o se reanudó.</summary>
+    Task DeviceStatusChangedAsync(Guid ownerUserId, DeviceStatusEvent change);
 }
 
 public sealed class PresenceNotifier(IHubContext<PresenceHub, IPresenceClient> hub) : IPresenceNotifier
@@ -22,6 +25,11 @@ public sealed class PresenceNotifier(IHubContext<PresenceHub, IPresenceClient> h
         hub.Clients
             .Groups([HubGroups.ForUser(ownerUserId), HubGroups.ForDevice(change.DeviceId)])
             .LinkStatusChanged(change);
+
+    public Task DeviceStatusChangedAsync(Guid ownerUserId, DeviceStatusEvent change) =>
+        hub.Clients
+            .Groups([HubGroups.ForUser(ownerUserId), HubGroups.ForDevice(change.DeviceId)])
+            .DeviceStatusChanged(change);
 }
 
 /// <summary>

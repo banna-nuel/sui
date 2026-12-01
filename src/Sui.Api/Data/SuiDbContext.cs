@@ -73,8 +73,9 @@ public sealed class SuiDbContext(DbContextOptions<SuiDbContext> options) : DbCon
         device.Property(d => d.SecretHash).HasMaxLength(64);
         device.Property(d => d.ClaimTokenHash).HasMaxLength(64);
         device.HasIndex(d => d.ClaimTokenHash).IsUnique();
-        // Si dos personas usan el mismo enlace de vinculación a la vez, solo una lo logra.
-        device.Property(d => d.ClaimTokenHash).IsConcurrencyToken();
+        // Si dos personas usan el mismo enlace de vinculación a la vez, solo una lo logra:
+        // las dos leen UserId = null y solo la primera actualización encuentra ese valor.
+        device.Property(d => d.UserId).IsConcurrencyToken();
         device.HasOne(d => d.User)
             .WithMany(u => u.Devices)
             .HasForeignKey(d => d.UserId)

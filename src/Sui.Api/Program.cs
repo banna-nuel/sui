@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Sui.Api.Activity;
 using Sui.Api.Auth;
 using Sui.Api.Common;
 using Sui.Api.Data;
@@ -45,6 +46,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DeviceService>();
 builder.Services.AddScoped<PairingService>();
 builder.Services.AddScoped<LinkService>();
+builder.Services.AddScoped<ActivityService>();
 
 var app = builder.Build();
 
@@ -72,6 +74,7 @@ if (app.Environment.IsDevelopment())
 app.MapAuthEndpoints();
 app.MapDeviceEndpoints();
 app.MapPairingEndpoints();
+app.MapActivityEndpoints();
 app.MapHub<PresenceHub>(HubPaths.Presence);
 
 await app.ApplyMigrationsIfEnabledAsync();

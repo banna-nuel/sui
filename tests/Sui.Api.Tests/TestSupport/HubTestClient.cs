@@ -21,7 +21,10 @@ public sealed class HubTestClient : IAsyncDisposable
         _connection = connection;
         _connection.On<DevicePresenceEvent>(nameof(IPresenceClient.DevicePresenceChanged), DeviceEvents.Add);
         _connection.On<LinkStatusEvent>(nameof(IPresenceClient.LinkStatusChanged), LinkEvents.Add);
+        _connection.On<DeviceStatusEvent>(nameof(IPresenceClient.DeviceStatusChanged), StatusEvents.Add);
     }
+
+    public EventInbox<DeviceStatusEvent> StatusEvents { get; } = new();
 
     public EventInbox<DevicePresenceEvent> DeviceEvents { get; } = new();
 

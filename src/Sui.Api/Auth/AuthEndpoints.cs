@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Sui.Api.Common;
+using Sui.Api.Security;
 using Sui.Api.Setup;
 using Sui.Shared.Auth;
 
@@ -33,7 +35,21 @@ public static class AuthEndpoints
             .WithSummary("Cierra la sesión y desconecta el celular si tenía un enlace.")
             .WithValidation<LogoutRequest>();
 
+        // Fuera del grupo: requiere sesión y se limita por usuario, no por IP.
+        app.MapGet("/api/auth/me", GetMeAsync)
+            .WithTags("Autenticación")
+            .WithSummary("La cuenta y la sesión actuales (email para mostrar en la web).")
+            .RequireAuthorization(SuiPolicies.User)
+            .RequireRateLimiting(RateLimitPolicies.Account)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
         return app;
+    }
+
+    private static async Task<Ok<MeResponse>> GetMeAsync(ClaimsPrincipal user, AuthService auth)
+    {
+        var me = await auth.GetMeAsync(user.GetUserId(), user.GetSessionId());
+        return TypedResults.Ok(me);
     }
 
     private static async Task<Created<UserDto>> RegisterAsync(RegisterRequest request, AuthService auth)

@@ -62,6 +62,9 @@ public sealed record LogoutRequest
 
 public sealed record UserDto(Guid Id, string Email, DateTime CreatedAt);
 
+/// <summary>Quién soy: la cuenta y la sesión del token de acceso.</summary>
+public sealed record MeResponse(UserDto User, Guid SessionId, ClientType Client, DateTime SessionCreatedAt);
+
 /// <summary>
 /// Respuesta de login y refresh. Para clientes web, <see cref="RefreshToken"/> es null
 /// porque el token se entrega en una cookie HttpOnly.

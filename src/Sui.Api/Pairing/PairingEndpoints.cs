@@ -13,17 +13,18 @@ public static class PairingEndpoints
     {
         var group = app.MapGroup("/api/pairing")
             .WithTags("Emparejamiento")
-            .RequireAuthorization(SuiPolicies.User)
-            .RequireRateLimiting(RateLimitPolicies.Pairing);
+            .RequireAuthorization(SuiPolicies.User);
 
         group.MapPost("/sessions", CreateSessionAsync)
             .WithSummary("Genera un código de emparejamiento (y el contenido del QR) para un PC. Lo usa la web.")
+            .RequireRateLimiting(RateLimitPolicies.Pairing)
             .WithValidation<CreatePairingSessionRequest>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPost("/redeem", RedeemAsync)
             .WithSummary("Canjea un código y enlaza el celular con el PC. Lo usa la app móvil.")
+            .RequireRateLimiting(RateLimitPolicies.Pairing)
             .WithValidation<RedeemPairingCodeRequest>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -31,10 +32,16 @@ public static class PairingEndpoints
 
         group.MapPost("/links/{linkId:guid}/revoke", RevokeLinkAsync)
             .WithSummary("Desconecta un enlace. Lo pueden usar la web y el celular.")
+            .RequireRateLimiting(RateLimitPolicies.Account)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPost("/disconnect-all", DisconnectAllAsync)
+            .WithSummary("Desconecta todos los celulares de la cuenta.")
+            .RequireRateLimiting(RateLimitPolicies.Account);
+
         group.MapGet("/status", GetStatusAsync)
-            .WithSummary("Estado de los PCs de la cuenta, sus enlaces y códigos pendientes.");
+            .WithSummary("Estado de los PCs de la cuenta, sus enlaces y el enlace de esta sesión.")
+            .RequireRateLimiting(RateLimitPolicies.Account);
 
         return app;
     }
@@ -57,6 +64,12 @@ public static class PairingEndpoints
     {
         var link = await links.RevokeAsync(user.GetUserId(), linkId);
         return TypedResults.Ok(link);
+    }
+
+    private static async Task<Ok<DisconnectAllResponse>> DisconnectAllAsync(ClaimsPrincipal user, LinkService links)
+    {
+        var result = await links.DisconnectAllAsync(user.GetUserId());
+        return TypedResults.Ok(result);
     }
 
     private static async Task<Ok<PairingStatusResponse>> GetStatusAsync(ClaimsPrincipal user, LinkService links)

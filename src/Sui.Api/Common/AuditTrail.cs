@@ -14,11 +14,14 @@ public static class AuditEvents
     public const string DeviceRegistered = "device.registered";
     public const string DeviceClaimed = "device.claimed";
     public const string DeviceAuthFailed = "device.auth_failed";
+    public const string DevicePaused = "device.paused";
+    public const string DeviceResumed = "device.resumed";
     public const string PairingCodeCreated = "pairing.code_created";
     public const string PairingRedeemed = "pairing.redeemed";
     public const string PairingRedeemFailed = "pairing.redeem_failed";
     public const string PairingLockedOut = "pairing.locked_out";
     public const string LinkRevoked = "link.revoked";
+    public const string DisconnectAll = "pairing.disconnect_all";
 }
 
 /// <summary>

@@ -147,6 +147,21 @@ public sealed class AuthService(
         return BuildResult(stored.Session, newRefreshToken, newStoredToken);
     }
 
+    /// <summary>La cuenta y la sesión del token de acceso. Falla si la sesión ya se cerró.</summary>
+    public async Task<MeResponse> GetMeAsync(Guid userId, Guid sessionId)
+    {
+        var session = await db.UserSessions
+            .Include(s => s.User)
+            .SingleOrDefaultAsync(s => s.Id == sessionId && s.UserId == userId);
+
+        if (session is null || session.IsRevoked)
+        {
+            throw Errors.SessionRevoked();
+        }
+
+        return new MeResponse(session.User.ToDto(), session.Id, session.ClientType, session.CreatedAt);
+    }
+
     /// <summary>Cierra la sesión del refresh token indicado. Repetirlo no da error.</summary>
     public async Task LogoutAsync(string refreshToken)
     {

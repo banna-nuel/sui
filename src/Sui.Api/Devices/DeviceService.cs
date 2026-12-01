@@ -7,6 +7,7 @@ using Sui.Api.Data.Entities;
 using Sui.Api.Realtime;
 using Sui.Api.Security;
 using Sui.Shared.Devices;
+using Sui.Shared.Realtime;
 
 namespace Sui.Api.Devices;
 
@@ -20,14 +21,15 @@ public sealed class DeviceOptions
 }
 
 /// <summary>
-/// Lado API de la vinculación de un PC (docs/ARQUITECTURA.md, sección 3):
-/// el agente se registra, el usuario lo vincula desde la web y el agente obtiene sus tokens.
+/// PCs de la cuenta: registro del agente, vinculación desde la web (docs/ARQUITECTURA.md,
+/// sección 3), token del agente y pausa o reanudación.
 /// </summary>
 public sealed class DeviceService(
     SuiDbContext db,
     SecretHasher hasher,
     AccessTokenIssuer tokens,
     PresenceTracker presence,
+    IPresenceNotifier notifier,
     AuditTrail audit,
     TimeProvider time,
     IOptions<DeviceOptions> deviceOptions,
@@ -63,25 +65,21 @@ public sealed class DeviceService(
         return new RegisterDeviceResponse(device.Id, secret, claimToken, claimUrl, claimExpiresAt);
     }
 
+    /// <summary>Nombre del PC del enlace de vinculación, para mostrarlo antes de pulsar el botón. No lo consume.</summary>
+    public async Task<ClaimInfoResponse> GetClaimInfoAsync(string claimToken)
+    {
+        var device = await FindClaimableDeviceAsync(claimToken);
+        return new ClaimInfoResponse(device.Name, device.ClaimTokenExpiresAt!.Value);
+    }
+
     /// <summary>El usuario pulsa "Vincular este PC" en la web.</summary>
     public async Task<DeviceDto> ClaimAsync(Guid userId, string claimToken)
     {
-        var hash = hasher.Hash(claimToken);
-        var device = await db.Devices.SingleOrDefaultAsync(d => d.ClaimTokenHash == hash);
+        var device = await FindClaimableDeviceAsync(claimToken);
 
-        var isClaimable = device is not null
-            && device.Status == DeviceStatus.Unclaimed
-            && device.ClaimTokenExpiresAt is { } expiresAt
-            && expiresAt > Now;
-
-        if (!isClaimable)
-        {
-            throw Errors.InvalidClaimToken();
-        }
-
-        device!.UserId = userId;
+        // El hash del token se conserva: así un segundo uso se reconoce como "ya usado".
+        device.UserId = userId;
         device.Status = DeviceStatus.Active;
-        device.ClaimTokenHash = null;
         device.ClaimTokenExpiresAt = null;
         audit.Record(AuditEvents.DeviceClaimed, userId, $"device={device.Id}");
 
@@ -92,7 +90,7 @@ public sealed class DeviceService(
         catch (DbUpdateConcurrencyException)
         {
             // Otra persona usó el mismo enlace en el mismo instante.
-            throw Errors.InvalidClaimToken();
+            throw Errors.DeviceAlreadyClaimed();
         }
 
         return device.ToDto(presence);
@@ -112,6 +110,79 @@ public sealed class DeviceService(
 
         var token = tokens.ForDevice(device.Id);
         return new DeviceTokenResponse(token.Value, token.ExpiresAt);
+    }
+
+    /// <summary>
+    /// Pausa el agente. Mientras está en pausa no se pueden generar ni canjear códigos y,
+    /// a partir de la Fase 5, el PC no aceptará órdenes. El enlace activo se mantiene.
+    /// Repetirlo no da error.
+    /// </summary>
+    public Task<DeviceDto> PauseAsync(Guid userId, Guid deviceId) =>
+        ChangeStatusAsync(userId, deviceId, DeviceStatus.Paused);
+
+    /// <summary>Reanuda un agente en pausa. Repetirlo no da error.</summary>
+    public Task<DeviceDto> ResumeAsync(Guid userId, Guid deviceId) =>
+        ChangeStatusAsync(userId, deviceId, DeviceStatus.Active);
+
+    private async Task<DeviceDto> ChangeStatusAsync(Guid userId, Guid deviceId, DeviceStatus newStatus)
+    {
+        var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId && d.UserId == userId)
+            ?? throw Errors.DeviceNotFound();
+
+        if (device.Status == newStatus)
+        {
+            return device.ToDto(presence);
+        }
+
+        device.Status = newStatus;
+
+        if (newStatus == DeviceStatus.Paused)
+        {
+            await InvalidatePendingCodesAsync(deviceId);
+        }
+
+        var auditEvent = newStatus == DeviceStatus.Paused ? AuditEvents.DevicePaused : AuditEvents.DeviceResumed;
+        audit.Record(auditEvent, userId, $"device={deviceId}");
+        await db.SaveChangesAsync();
+
+        await notifier.DeviceStatusChangedAsync(userId, new DeviceStatusEvent(deviceId, newStatus));
+        return device.ToDto(presence);
+    }
+
+    /// <summary>Un código generado antes de pausar ya no sirve.</summary>
+    private async Task InvalidatePendingCodesAsync(Guid deviceId)
+    {
+        var pending = await db.PairingSessions
+            .Where(p => p.DeviceId == deviceId && p.Status == PairingSessionStatus.Active)
+            .ToListAsync();
+
+        foreach (var session in pending)
+        {
+            session.Status = PairingSessionStatus.Replaced;
+        }
+    }
+
+    /// <summary>
+    /// Busca el PC del token de vinculación y explica por qué no se puede vincular:
+    /// token desconocido, ya usado o vencido.
+    /// </summary>
+    private async Task<Device> FindClaimableDeviceAsync(string claimToken)
+    {
+        var hash = hasher.Hash(claimToken);
+        var device = await db.Devices.SingleOrDefaultAsync(d => d.ClaimTokenHash == hash)
+            ?? throw Errors.InvalidClaimToken();
+
+        if (device.Status != DeviceStatus.Unclaimed)
+        {
+            throw Errors.DeviceAlreadyClaimed();
+        }
+
+        if (device.ClaimTokenExpiresAt is not { } expiresAt || expiresAt <= Now)
+        {
+            throw Errors.ClaimTokenExpired();
+        }
+
+        return device;
     }
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
