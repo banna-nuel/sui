@@ -56,7 +56,7 @@ Cambiar `Security:HashingKey` invalida los códigos, las sesiones y los PCs regi
 La solución trae un perfil de arranque múltiple guardado en `Sui.slnLaunch`.
 
 1. Activa la función (solo la primera vez): **Herramientas > Opciones > Todas las opciones > Características en versión preliminar** y marca **"Enable Multi-Project Launch Profiles"**. Reinicia Visual Studio si lo pide.
-2. En la barra de herramientas, en la lista de perfiles de inicio, elige **"Sui (API + Web)"**.
+2. En la barra de herramientas, en la lista de perfiles de inicio, elige **"Sui (API + Web)"**, o **"Sui (API + Web + Agente)"** para arrancar también el agente del PC (sección 6.1).
 3. Pulsa **F5**.
 
 Qué se levanta:
@@ -65,6 +65,7 @@ Qué se levanta:
 |---|---|---|
 | `Sui.Api` | `https` (de `src/Sui.Api/Properties/launchSettings.json`) | https://localhost:7120 (y http://localhost:5025) |
 | `Sui.Web` | `npm run dev` (Vite) + navegador según `src/Sui.Web/.vscode/launch.json` | http://localhost:5173 |
+| `Sui.Agent` (solo en "API + Web + Agente") | `Sui.Agent` (entorno `Development`) | Se conecta a http://localhost:5025 |
 
 La primera vez, Visual Studio pregunta si confías en el **certificado de desarrollo HTTPS de ASP.NET Core**. Responde **Sí**: es un certificado local solo para desarrollo.
 
@@ -117,10 +118,31 @@ La URL base se configura en la app móvil (se definirá en la Fase 4, en una pan
 
 1. Arranca **"Sui (API + Web)"** con F5. Se abre http://localhost:5173.
 2. **Crear cuenta** (email y contraseña de al menos 10 caracteres). Entras al panel: "Aún no hay un PC vinculado".
-3. Vincula un PC. Mientras no exista el agente real (Fase 3), usa el **PC simulado** (sección 7).
+3. Vincula un PC con el **agente real** (sección 6.1). El PC simulado (sección 7) sigue disponible para pruebas rápidas.
 4. En el panel: **Obtener código** muestra el código `XXXX-XXXX`, el QR y la cuenta regresiva de 5 minutos.
 5. El celular canjea el código (app móvil en la Fase 4; mientras tanto, bloque 7 de `src/Sui.Api/Sui.Api.http` con un login `Mobile`). La tarjeta pasa sola a "Celular enlazado" o "Celular conectado".
-6. En "Tu PC": **Pausar agente** / **Reanudar** y **Desconectar todo**. En "Actividad reciente", los últimos eventos.
+6. En "Tu PC": **Pausar agente** / **Reanudar**, **Desconectar todo** y **Desvincular este PC** (pide confirmación; el agente vuelve a esperar que lo vincules). En "Actividad reciente", los últimos eventos.
+
+## 6.1 Agente del PC (Fase 3)
+
+Primer arranque (con API + Web arrancadas, por ejemplo con el perfil "Sui (API + Web + Agente)"):
+
+1. El agente se registra en la API y **abre el navegador** en `http://localhost:5173/vincular?d=...`.
+2. Inicia sesión si hace falta y pulsa **Vincular este PC**. En unos segundos el agente lo detecta y el panel lo muestra **En línea**.
+3. Si no lo vinculas en 10 minutos, el agente pide un enlace nuevo y vuelve a abrir el navegador (como máximo 3 veces por hora).
+4. Para arrancarlo sin Visual Studio: `dotnet run --project src/Sui.Agent` (usa el perfil `Sui.Agent`, entorno `Development`).
+
+Dónde guarda las cosas:
+
+| Qué | Dónde |
+|---|---|
+| Estado (id del PC y secreto cifrado con DPAPI) | `%LOCALAPPDATA%\Sui\agent\state.json` |
+| Logs (uno por día, 7 días) | `%LOCALAPPDATA%\Sui\logs\agent-AAAAMMDD.log` |
+
+- Para empezar de cero, cierra el agente y borra `state.json`: al arrancar se registra como un PC nuevo.
+- Si la base de desarrollo se reinicia, el agente recibe 401, borra su estado y se registra solo.
+- Variables útiles: `SUI_AGENT_DATA_DIR` (otra carpeta de estado; los logs van a su subcarpeta `logs`), `SUI_AGENT_NO_BROWSER=1` (escribe el enlace en `claim-url.txt` en vez de abrir el navegador) y `Agent__ApiBaseUrl` (otra API; fuera de este equipo debe ser https).
+- Solo puede correr una copia por usuario: una segunda se cierra sola y lo deja en el log.
 
 ## 7. PC simulado (solo desarrollo)
 
@@ -141,7 +163,7 @@ node tools/dev/simulate-pc.mjs --name "Mi PC de pruebas" --web http://localhost:
 | Comando | Qué hace |
 |---|---|
 | `npm test` | Pruebas unitarias (Vitest): refresh de un solo vuelo, errores en español, formatos y decodificación del QR |
-| `npm run e2e` | Recorrido completo en **Microsoft Edge** (Playwright, no descarga navegadores). Levanta su propia API (puerto 5299, base `sui-e2e.db` nueva) y su propio Vite (5174): no choca con F5. Guarda capturas en `reportes/capturas/` |
+| `npm run e2e` | Recorrido completo en **Microsoft Edge** (Playwright, no descarga navegadores) con el **agente real** (lo compila y lo lanza con una carpeta temporal y `SUI_AGENT_NO_BROWSER=1`). Levanta su propia API (puerto 5299, base `sui-e2e.db` nueva) y su propio Vite (5174): no choca con F5. Guarda capturas en `reportes/capturas/` |
 | `npm run gen:api` | Regenera los tipos de la API (`src/api/schema.d.ts`) desde OpenAPI. Requiere `Sui.Api` arrancada con el perfil **http**. Usa `openapi-typescript` con TypeScript 5 vía `npx` (TypeScript 7 no expone la API que necesita) |
 | `npm run assets` | Regenera logo, favicon, iconos de Android y el héroe WebP desde `assets/brand/` (usa Edge) |
 | `npm run build` | Compilación de producción (TypeScript estricto + Vite) |

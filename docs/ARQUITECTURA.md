@@ -98,7 +98,7 @@ Flujo de autorización de dispositivo, sin escribir nada en el PC:
 2. El agente abre el navegador predeterminado en `https://<web>/vincular?d=<token>`.
 3. El usuario, con sesión iniciada en la web, ve el nombre del PC y pulsa **"Vincular este PC"**. La web llama a `POST /api/devices/claim`. Listo.
 
-Medidas de seguridad del token de vinculación: vida de 10 minutos, un solo uso, guardado como hash y exige sesión iniciada en la web. Mejora propuesta para la Fase 3: el agente muestra una notificación de Windows ("Este PC quedó vinculado a tu cuenta"), para que una vinculación no esperada se note enseguida.
+Medidas de seguridad del token de vinculación: vida de 10 minutos, un solo uso, guardado como hash y exige sesión iniciada en la web. Mejora propuesta: el agente muestra una notificación de Windows ("Este PC quedó vinculado a tu cuenta"), para que una vinculación no esperada se note enseguida. En la Fase 3 queda solo en el log: una notificación nativa exige registrar la aplicación (acceso directo con AppUserModelID o registro), y eso corresponde al instalador de la Fase 7.
 
 ---
 
@@ -178,6 +178,7 @@ Entidades de la sección 6 del prompt, con estos ajustes:
 - Contraseñas: `PasswordHasher` de ASP.NET Core Identity (PBKDF2). Mínimo 10 caracteres y máximo 128, sin reglas de composición.
 - **Token de acceso:** JWT HS256 de 15 minutos. Claims: `sub` (usuario o PC), `sui_actor` (`user` o `device`), `sid` (sesión) y `sui_client` (`Web` o `Mobile`).
 - **Refresh token:** 256 bits aleatorios, 30 días y **rotativo**. Cada uso lo invalida y emite otro. Si llega uno ya usado, se asume robo y se revoca la sesión entera, incluido el enlace del celular.
+- **Tolerancia a reintentos de red (Fase 3):** si se presenta el token **inmediatamente anterior** dentro de `Jwt:RefreshReuseLeewaySeconds` (10 s) y su sucesor **todavía no se usó**, no es robo sino un reintento (la respuesta anterior se perdió en la red): se descarta el sucesor y se emite un par nuevo, y queda en la auditoría como `auth.refresh_retry_accepted`. Fuera de esa ventana, o si el sucesor ya se usó, se revoca la sesión como antes. Presentar el sucesor descartado da 401 pero **no** revoca la sesión. Cada token guarda `ReplacedByTokenId` y `RevokedAt`; `UsedAt` y `RevokedAt` son tokens de concurrencia, así que de dos refresh simultáneos con el mismo token gana uno y el otro recibe 401, sin revocar la sesión.
 - **Web: refresh token en cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`**, y el token de acceso solo en memoria. Motivo: un script inyectado (XSS) no puede leer la cookie, así que no puede robar la sesión larga. `SameSite=Strict` bloquea el envío desde otros sitios (CSRF). Requisito: la web y la API deben estar en el mismo sitio. En desarrollo lo garantiza el proxy de Vite; en producción, mismo dominio o subdominios (Fase 8).
 - **Móvil:** refresh token en el cuerpo, para guardarlo en `SecureStorage`.
 - **Agente:** `deviceId` + secreto, que se cambian por un token de PC de 15 minutos.
@@ -264,4 +265,48 @@ Rutas: `/login`, `/registro` (si ya hay sesión, llevan al panel), `/` (panel), 
 
 ### 7.5 Herramienta de desarrollo
 
-`tools/dev/simulate-pc.mjs` simula un PC (registro, vinculación y presencia) implementando lo mínimo del protocolo JSON de SignalR sobre WebSocket, sin dependencias. Solo para desarrollo y para el recorrido e2e: no es el agente de la Fase 3.
+`tools/dev/simulate-pc.mjs` simula un PC (registro, vinculación y presencia) implementando lo mínimo del protocolo JSON de SignalR sobre WebSocket, sin dependencias. Solo para desarrollo. Desde la Fase 3 el recorrido e2e usa el **agente real**; del simulador solo usa `connectToPresenceHub` para hacer de celular.
+
+## 8. Agente del PC (Fase 3)
+
+### 8.1 Endpoints que usa
+
+| Endpoint | Quién | Para qué |
+|---|---|---|
+| `POST /api/devices/register` | Agente (anónimo, límite por IP) | Primer arranque: id, secreto y token de vinculación |
+| `POST /api/devices/token` | Agente (id + secreto) | Token de acceso de PC (15 min). Un PC desvinculado recibe 401 |
+| `GET /api/devices/self` | Agente (token de PC, límite `agent` por PC) | ¿Ya me vincularon? Estado (`Active`/`Paused`) y estado del token de vinculación (`None`/`Pending`/`Expired`). Nunca devuelve datos de la cuenta |
+| `POST /api/devices/self/claim-token` | Agente | Token de vinculación nuevo (el anterior deja de servir). 409 si ya está vinculado |
+| `DELETE /api/devices/{id}` | Usuario | Desvincula el PC: lo marca `Removed` (no se borra, conserva su historial), invalida su secreto y sus códigos, revoca sus enlaces y envía `DeviceRemoved` a la web y al propio PC |
+
+### 8.2 Máquina de estados
+
+```
+Starting --sin estado--> Unregistered --registro--> WaitingClaim --vinculado--> Claimed
+Claimed --el hub acepta--> Online --conexión perdida--> Reconnecting --espera--> Claimed
+401 del PC o evento DeviceRemoved --> Removed --borra el estado--> Unregistered
+```
+
+- **Starting:** con estado guardado, `/self` decide si ir a `Claimed` o a `WaitingClaim` (en ese caso pide un token de vinculación nuevo, porque el anterior no se guarda).
+- **WaitingClaim:** abre la página de vinculación **una vez por token** y consulta `/self` cada 2, 3, 5, 8, 13 y luego 15 s, con jitter de +-20 %. Si el token vence, pide otro y vuelve a abrir la página, como máximo 3 veces por hora (ventana deslizante; si se alcanza, espera y lo deja en el log).
+- **Claimed / Online:** conecta al hub con el token de PC (cabecera `Authorization`). Para saber si el servidor aceptó la conexión invoca un método inexistente: si responde con error de método, la conexión quedó aceptada; si se cae, la rechazó (PC sin vincular o desvinculado) y `/self` explica por qué. En línea escucha `DeviceStatusChanged` (pausa y reanudación, que deja en el log) y `DeviceRemoved`.
+- **Reconnecting:** la reconexión la hace la máquina de estados, no SignalR: espera 1, 2, 4... hasta 60 s con jitter y vuelve a pedir un token si hace falta.
+- **Removed:** cualquier 401 de las credenciales del PC o el evento `DeviceRemoved` borra el estado y el agente se registra de nuevo (vuelve a `WaitingClaim` y abre la página).
+- **Errores de red:** nunca cambian de fase; se reintenta con la espera de reconexión. Un error inesperado se registra y la máquina vuelve a `Starting`.
+- **Cierre:** al detener el host se cancela todo y se cierra la conexión al hub.
+- Reloj (`TimeProvider`), esperas (`IAgentDelay`) y jitter se inyectan: las pruebas avanzan paso a paso con un reloj falso.
+
+### 8.3 Estado y secretos
+
+- Carpeta: `%LOCALAPPDATA%\Sui\agent\state.json` con `{ version, deviceId, protectedSecret }`. `SUI_AGENT_DATA_DIR` la cambia (pruebas).
+- El secreto se cifra con **DPAPI, alcance usuario actual** (`System.Security.Cryptography.ProtectedData` 11.0.0) y una entropía propia. Solo ese usuario de Windows en ese equipo puede descifrarlo.
+- Escritura atómica: archivo temporal y reemplazo. Un archivo dañado, de versión desconocida o que DPAPI no puede descifrar (copiado de otro usuario o equipo) se borra y el agente se registra de nuevo.
+- El token de acceso del PC solo vive en memoria y se renueva cuando le quedan menos de 2 minutos.
+- La dirección de la API (`Agent:ApiBaseUrl`) debe ser https; http solo se acepta hacia este mismo equipo (desarrollo). Si no, el agente no arranca y lo dice en el log. La página de vinculación que se abre en el navegador pasa la misma validación (nunca se abre un `file:` ni un `javascript:`), y los mensajes de error nunca incluyen la URL, que lleva el token.
+
+### 8.4 Ejecución
+
+- Una sola copia por usuario y carpeta de datos (Mutex `Local\Sui.Agent.<hash de la carpeta>`). Una segunda copia lo anota en el log y se cierra.
+- Logs: `%LOCALAPPDATA%\Sui\logs\agent-AAAAMMDD.log`, uno por día y 7 días de retención. Implementación propia mínima (`FileLoggerProvider`) en lugar de Serilog: no suma dependencias y se puede probar con reloj falso. Con `SUI_AGENT_DATA_DIR` los logs van a su subcarpeta `logs`.
+- `SUI_AGENT_NO_BROWSER=1`: en vez de abrir el navegador, escribe la página de vinculación en `claim-url.txt` dentro de la carpeta de datos y la borra al vincular. Lo usa el e2e.
+- Notificación de Windows al vincular: pendiente para la Fase 7 (ver sección 3).

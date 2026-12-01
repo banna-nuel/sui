@@ -122,7 +122,8 @@ Texto sobre botones de acento: negro sobre `lime-300` = 13.34; `moss-950` sobre 
 | `AmbientBackground` | Canvas con 24 (móvil) o 36 partículas (luciérnagas y pétalos) en `glow` y `cream`, lentas y tenues. Se adapta a la densidad de píxeles, no captura clics y se detiene con `prefers-reduced-motion` y con la pestaña oculta |
 | `CodeDisplay` | Geist Mono, una sola línea, `glow` con halo; los lectores de pantalla lo oyen carácter a carácter |
 | `Countdown` | "El código vence en mm:ss"; el número que cambia no se anuncia: los lectores de pantalla oyen una vez la hora de vencimiento |
-| `Toast` y `ConfirmDialog` | Avisos en región `aria-live`; confirmación con el `<dialog>` nativo (foco atrapado y Escape) |
+| `Toast` y `ConfirmDialog` | Avisos en región `aria-live`; confirmación con el `<dialog>` nativo (foco atrapado y Escape). Como máximo 2 avisos (en móvil, solo el último), píldora compacta, 3.5 s, respetan el área segura inferior y **no capturan toques** |
+| `DeviceCard` (acciones) | **Pausar/Reanudar** (secundario) y **Desconectar todo** (peligro) van en una fila que se parte en dos cuando no caben, sin cortar el texto. Debajo, separada por una línea, la acción secundaria **Desvincular este PC**: botón fantasma en `--sui-error`, siempre con confirmación ("Tendrás que volver a vincularlo desde el agente") |
 
 Animaciones de 150 a 250 ms; todas se anulan con `prefers-reduced-motion`. Iconos solo de Lucide, con trazo de 1.5 a 1.75 px.
 

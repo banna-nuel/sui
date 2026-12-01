@@ -12,5 +12,24 @@
         "Action": "Start"
       }
     ]
+  },
+  {
+    "Name": "Sui (API + Web + Agente)",
+    "Projects": [
+      {
+        "Path": "src\\Sui.Api\\Sui.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "https"
+      },
+      {
+        "Path": "src\\Sui.Web\\Sui.Web.esproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\Sui.Agent\\Sui.Agent.csproj",
+        "Action": "Start",
+        "DebugTarget": "Sui.Agent"
+      }
+    ]
   }
 ]
