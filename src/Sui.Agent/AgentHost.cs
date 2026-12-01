@@ -57,7 +57,13 @@ public static class AgentHost
     }
 
     private static HttpClient CreateHttpClient(ApiEndpoint endpoint) =>
-        new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+        new(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            // Una redirección indica una dirección mal configurada; seguirla perdería la cabecera
+            // Authorization y el 401 resultante haría que el agente se registrara de nuevo.
+            AllowAutoRedirect = false,
+        })
         {
             BaseAddress = endpoint.BaseUri,
             Timeout = TimeSpan.FromSeconds(30),

@@ -186,6 +186,15 @@ Pruebas: 122 de .NET (82 API + 40 agente), 27 de Vitest y el e2e en Edge **con e
 - **"Desconectar todo" en dos líneas en escritorio:** corregido (ver Bloque A, punto 7).
 - **Acentos mal en la consola** al lanzar el agente a mano (`Se abri� la p�gina`): solo afecta a la consola por su página de códigos. El agente es `WinExe` y en uso normal no tiene consola; el archivo de log está en UTF-8 correcto.
 - **`Error: Failed to start the connection: ... stopped during negotiation`** en la consola del navegador durante el e2e: aparece al navegar mientras SignalR negocia. Ya ocurría en la Fase 2, es inofensivo y la conexión se rehace en la página siguiente.
+- **Redirección http → https en desarrollo (encontrado al dejar el proyecto corriendo):**
+  - Con la API en el perfil `https` (el de F5), `http://localhost:5025` respondía 307 hacia https.
+  - Al seguir la redirección, `HttpClient` quita la cabecera `Authorization`. El agente recibía 401, lo tomaba como "desvinculado" y se habría registrado de nuevo en bucle.
+  - Mi prueba manual no lo vio porque usé el perfil `http`, que no redirige.
+  - El certificado de desarrollo **no está marcado como confiable** en este equipo (`dotnet dev-certs https --check --trust`). No lo marqué porque cambia el almacén de certificados de Windows.
+  - Arreglo, en dos partes:
+    1. En `Development` la API ya no redirige http a https (todo escucha en localhost). Fuera de desarrollo siguen la redirección y HSTS.
+    2. El agente no sigue redirecciones (`AllowAutoRedirect = false`): una redirección es un error de configuración y queda en el log, nunca se convierte en un falso "desvinculado".
+  - Verificado: API con perfil `https`, `http://localhost:5025` responde 200, y el agente en `Development` se registra y abre la página de vinculación.
 - Nada NO RESUELTO.
 
 ## 8. Pendientes y sugerencias

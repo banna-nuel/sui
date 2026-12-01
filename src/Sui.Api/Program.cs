@@ -58,9 +58,11 @@ if (!app.Environment.IsDevelopment())
 {
     // TLS obligatorio fuera de desarrollo.
     app.UseHsts();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
+// En desarrollo, http://localhost:5025 responde sin redirigir: el agente lo usa sin depender del
+// certificado de desarrollo. Una redirección quitaría su cabecera Authorization (y daría 401).
 app.UseCors(CorsSetup.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
