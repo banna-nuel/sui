@@ -101,13 +101,13 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
           En pausa no se pueden emparejar celulares y el PC no acepta órdenes.
         </p>
       )}
-      <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="mt-5 flex flex-wrap gap-2">
         <Button
           variant="secondary"
           icon={paused ? <Play className="size-4" strokeWidth={1.75} aria-hidden /> : <Pause className="size-4" strokeWidth={1.75} aria-hidden />}
           loading={setPaused.isPending}
           onClick={() => setPaused.mutate({ deviceId: device.id, pause: !paused })}
-          className="w-full"
+          className="flex-1 whitespace-nowrap"
         >
           {paused ? 'Reanudar' : 'Pausar agente'}
         </Button>
@@ -115,7 +115,7 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
           variant="danger"
           icon={<Unplug className="size-4" strokeWidth={1.75} aria-hidden />}
           onClick={() => setConfirming(true)}
-          className="w-full"
+          className="flex-1 whitespace-nowrap"
         >
           Desconectar todo
         </Button>
@@ -134,7 +134,7 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
           variant="ghost"
           icon={<Unlink className="size-4" strokeWidth={1.75} aria-hidden />}
           onClick={() => setRemoving(true)}
-          className="w-full text-sui-error hover:text-sui-error sm:w-auto"
+          className="w-full text-sui-error! hover:text-sui-error! sm:w-auto"
         >
           Desvincular este PC
         </Button>

@@ -2,18 +2,16 @@ import { randomBytes } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from '@playwright/test';
+import { API_URL, WEB_PORT, WEB_URL } from './e2e/servers';
 
 /**
  * Recorrido de punta a punta con el Microsoft Edge instalado (no descarga navegadores).
+ * El PC es el agente real (src/Sui.Agent), lanzado por la prueba con una carpeta temporal.
  * Levanta su propia API (puerto 5299, base sui-e2e.db nueva en cada corrida, claves aleatorias)
  * y su propio Vite (puerto 5174), sin tocar los de desarrollo.
  *
  *   npm run e2e
  */
-const API_PORT = 5299;
-const WEB_PORT = 5174;
-const WEB_URL = `http://localhost:${WEB_PORT}`;
-const API_URL = `http://localhost:${API_PORT}`;
 
 // Solo el proceso principal prepara la base (los workers de Playwright también cargan este archivo).
 if (!process.env.TEST_WORKER_INDEX) {
@@ -58,6 +56,7 @@ export default defineConfig({
         RateLimits__DevicesPerMinute: '1000',
         RateLimits__PairingPerMinute: '1000',
         RateLimits__AccountPerMinute: '1000',
+        RateLimits__AgentPerMinute: '1000',
       },
     },
     {
