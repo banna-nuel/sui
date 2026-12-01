@@ -21,7 +21,7 @@ Todo se hace desde Visual Studio, sin escribir comandos.
    - **Desarrollo de ASP.NET y web**. Obligatoria: incluye el soporte de proyectos JavaScript/TypeScript (`.esproj`) que usa `Sui.Web`.
    - **Desarrollo de .NET Multi-platform App UI** (.NET MAUI). Necesaria desde la Fase 4 (app móvil). Si el instalador pregunta por el Android SDK, puedes reutilizar el que ya está en `%LOCALAPPDATA%\Android\Sdk`.
    - **Desarrollo de Node.js**. Opcional: Node.js ya está instalado aparte.
-3. Instala y, al terminar, abre Visual Studio y busca actualizaciones (**Ayuda > Buscar actualizaciones**). El proyecto usa **.NET 11**: comprueba que tu versión de Visual Studio lo soporta (al abrir la solución no debe aparecer "SDK no compatible"). Si la versión estable todavía no lo soporta, actualiza a la más reciente.
+3. Instala y, al terminar, abre Visual Studio y busca actualizaciones (**Ayuda > Buscar actualizaciones**). El proyecto usa **.NET 11**. Según una fuente pública, **Visual Studio 18.12.0** trae el SDK y el runtime de .NET 11: usa esa versión o una posterior. Si al abrir `Sui.sln` Visual Studio avisa de "SDK no compatible", actualízalo.
 
 ---
 
@@ -110,3 +110,44 @@ La app móvil necesita saber dónde está la API. Hay tres casos:
 | Teléfono real, misma red Wi-Fi | `http://<IP-del-PC>:5025` | Requiere que la API escuche en la red local y permitir el puerto en el firewall de Windows. Úsalo solo si Dev Tunnels no es una opción |
 
 La URL base se configura en la app móvil (se definirá en la Fase 4, en una pantalla de ajustes de desarrollo o en `appsettings` de MAUI).
+
+---
+
+## 6. Usar la web (Fase 2)
+
+1. Arranca **"Sui (API + Web)"** con F5. Se abre http://localhost:5173.
+2. **Crear cuenta** (email y contraseña de al menos 10 caracteres). Entras al panel: "Aún no hay un PC vinculado".
+3. Vincula un PC. Mientras no exista el agente real (Fase 3), usa el **PC simulado** (sección 7).
+4. En el panel: **Obtener código** muestra el código `XXXX-XXXX`, el QR y la cuenta regresiva de 5 minutos.
+5. El celular canjea el código (app móvil en la Fase 4; mientras tanto, bloque 7 de `src/Sui.Api/Sui.Api.http` con un login `Mobile`). La tarjeta pasa sola a "Celular enlazado" o "Celular conectado".
+6. En "Tu PC": **Pausar agente** / **Reanudar** y **Desconectar todo**. En "Actividad reciente", los últimos eventos.
+
+## 7. PC simulado (solo desarrollo)
+
+`tools/dev/simulate-pc.mjs` **no es el agente real**: imita lo mínimo para probar la web. Con API + Web arrancadas, en una terminal en la raíz del repositorio:
+
+```
+node tools/dev/simulate-pc.mjs
+node tools/dev/simulate-pc.mjs --name "Mi PC de pruebas" --web http://localhost:5173
+```
+
+1. Registra un PC e imprime una dirección `http://localhost:5173/vincular?d=...`.
+2. Ábrela en el navegador (con tu sesión iniciada) y pulsa **Vincular este PC**.
+3. El simulador se conecta al hub como ese PC: el panel lo muestra **En línea**.
+4. **Ctrl+C** lo desconecta: el panel lo muestra **Sin conexión**.
+
+## 8. Tareas del frontend (`src/Sui.Web`)
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Pruebas unitarias (Vitest): refresh de un solo vuelo, errores en español, formatos y decodificación del QR |
+| `npm run e2e` | Recorrido completo en **Microsoft Edge** (Playwright, no descarga navegadores). Levanta su propia API (puerto 5299, base `sui-e2e.db` nueva) y su propio Vite (5174): no choca con F5. Guarda capturas en `reportes/capturas/` |
+| `npm run gen:api` | Regenera los tipos de la API (`src/api/schema.d.ts`) desde OpenAPI. Requiere `Sui.Api` arrancada con el perfil **http**. Usa `openapi-typescript` con TypeScript 5 vía `npx` (TypeScript 7 no expone la API que necesita) |
+| `npm run assets` | Regenera logo, favicon, iconos de Android y el héroe WebP desde `assets/brand/` (usa Edge) |
+| `npm run build` | Compilación de producción (TypeScript estricto + Vite) |
+
+Estos comandos se ejecutan en una terminal dentro de `src/Sui.Web`. El uso diario (F5) no los necesita.
+
+## 9. Hooks de git (una vez por clon)
+
+El repositorio trae dos hooks en `tools/git-hooks/`: `commit-msg` quita líneas de atribución de IA de los mensajes, y `pre-push` bloquea un push con atribución, identidades ajenas, ramas `backup/*`, archivos prohibidos o algo con forma de secreto. Git no los instala solo: copia ambos archivos a `.git/hooks/`.

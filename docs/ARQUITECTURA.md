@@ -208,3 +208,60 @@ Entidades de la sección 6 del prompt, con estos ajustes:
 - Errores uniformes: ProblemDetails con `code`. Los errores inesperados devuelven un 500 genérico y se registran sin datos de la petición.
 - Auditoría (`AuditLogs`): registros, logins (también fallidos), cierres de sesión, detección de reutilización de refresh tokens, registro y vinculación de PCs, códigos creados, canjes (también fallidos), bloqueos y revocaciones. Nunca se guardan contraseñas, tokens ni códigos.
 - HSTS y redirección a HTTPS fuera de desarrollo.
+
+### 6.8 Endpoints agregados en la Fase 2
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/auth/me` | Cuenta y sesión actuales (email para la cabecera de la web) |
+| `GET /api/devices` | PCs de la cuenta: estado (`Active`/`Paused`), en línea, último visto, enlace activo y código pendiente |
+| `GET /api/devices/claim-info?d=` | Nombre del PC de un enlace de vinculación **sin consumirlo**. Errores distintos: `device.invalid_claim_token` (400), `device.claim_token_expired` (400), `device.already_claimed` (409) |
+| `POST /api/devices/{id}/pause` y `/resume` | Solo el dueño (otra cuenta: 404). Idempotentes. Avisan por el hub (`DeviceStatusChanged`) a la web, al celular y al PC |
+| `POST /api/pairing/disconnect-all` | Revoca todos los enlaces activos de la cuenta. Idempotente |
+| `GET /api/activity?take=&before=` | Eventos de la cuenta (de `AuditLogs`), del más nuevo al más viejo, solo `id`, `type`, `text` en español y `occurredAt`. Paginación por cursor de fecha; si varios eventos comparten la fecha del borde, la página los incluye todos |
+
+**Pausa:** marca el PC como `Paused`. No se pueden generar códigos (`409 device.paused`), los códigos pendientes se invalidan y uno ya generado no se puede canjear. **El enlace activo se mantiene**; que el PC no acepte órdenes en pausa se aplicará en la Fase 5 (hoy solo se refleja el estado). El agente sigue pudiendo conectarse al hub en pausa.
+
+**Vinculación:** el hash del token de vinculación se conserva después de usarlo, para poder responder "ya usado" en lugar de "no válido". La concurrencia de la vinculación ahora se controla con `Device.UserId` (migración `DeviceOwnerConcurrency`, sin cambios de columnas).
+
+**Límites de peticiones:** nueva política `account` (120 por minuto **por usuario**) para todo lo que hace una persona con sesión en el panel. `auth` y `devices` siguen por IP, y generar o canjear códigos sigue con `pairing` (20 por minuto por usuario).
+
+---
+
+## 7. Dashboard web (Fase 2)
+
+### 7.1 Estructura de `src/Sui.Web/src`
+
+| Carpeta | Contenido |
+|---|---|
+| `api/` | `schema.d.ts` (generado desde OpenAPI), `client.ts` (cliente tipado `openapi-fetch` con token y reintento) y `errors.ts` (códigos a mensajes en español) |
+| `auth/` | `session.ts` (token en memoria y refresh de un solo vuelo) y `AuthProvider.tsx` (estado de sesión para React) |
+| `realtime/` | `events.ts` (eventos del hub escritos a mano, espejo de `Sui.Shared/Realtime`) y `PresenceProvider.tsx` (conexión SignalR) |
+| `lib/` | Formatos, QR, consultas de TanStack Query y almacenamiento del código vigente |
+| `components/` | Componentes propios: `Button`, `Card`, `TextField`, `StatusIndicator`/`Badge`, `Logo`, `AmbientBackground`, `CodeDisplay`, `QrTile`, `Countdown`, `Toast`, `ConfirmDialog` y `LoadingScreen` |
+| `pages/` y `dashboard/` | Pantallas y tarjetas del panel |
+
+Rutas: `/login`, `/registro` (si ya hay sesión, llevan al panel), `/` (panel), `/vincular?d=` (requiere sesión; sin ella, va al login y vuelve), `/emparejar?c=` (respaldo del QR: **no canjea nada**) y 404.
+
+### 7.2 Autenticación en el cliente
+
+- **Token de acceso solo en memoria** (`auth/session.ts`). Nunca va a `localStorage` ni a `sessionStorage`; una prueba lo comprueba.
+- **Refresh token:** solo en la cookie HttpOnly que pone la API. El JavaScript nunca lo ve.
+- Al abrir la app se intenta `POST /api/auth/refresh`; mientras tanto se muestra una carga sobria.
+- **Un solo refresh a la vez:** una promesa compartida dentro de la pestaña y la **Web Locks API** (`navigator.locks`, candado `sui-auth-refresh`) entre pestañas, para que dos pestañas no roten el mismo token a la vez (lo que la API trataría como robo).
+- El cliente tipado añade el token; si la API responde 401, refresca una vez y reintenta. Si el refresh falla, la sesión termina y el router vuelve al login, conservando la ruta en `?volver=` (solo rutas internas).
+
+### 7.3 Tiempo real
+
+- Mientras el panel está abierto, `PresenceProvider` mantiene la conexión a `/hubs/presence`, con reconexión automática con espera creciente y un aviso discreto mientras se reconecta.
+- Cada evento actualiza al instante el caché de TanStack Query (`patchDevice`) y además pide de nuevo el estado a la API. La API es la fuente de verdad: refrescar la página reconstruye lo mismo.
+- **El código de emparejamiento** solo llega en claro al generarlo (la API guarda el hash). Para que recargar la pestaña lo siga mostrando, se guarda en `sessionStorage` (solo esa pestaña) hasta que vence. Solo se muestra si coincide con el código que la API tiene pendiente; así, un código canjeado, invalidado por la pausa o reemplazado desde otra pestaña desaparece. Otra pestaña ve "hay un código activo en otra pestaña" y puede generar otro.
+
+### 7.4 Tipos compartidos
+
+- Los tipos REST se generan con `npm run gen:api` (`openapi-typescript` 7.13.0) y quedan versionados en `src/api/schema.d.ts` y `openapi/sui-api.json`.
+- `openapi-typescript` necesita la API de compilador de TypeScript 5; TypeScript 7.0.2 (el del proyecto) ya no la expone. Por eso el generador se ejecuta con `npx` y `typescript@5.9.3` en un entorno aparte, sin cambiar el TypeScript del proyecto.
+
+### 7.5 Herramienta de desarrollo
+
+`tools/dev/simulate-pc.mjs` simula un PC (registro, vinculación y presencia) implementando lo mínimo del protocolo JSON de SignalR sobre WebSocket, sin dependencias. Solo para desarrollo y para el recorrido e2e: no es el agente de la Fase 3.

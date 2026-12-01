@@ -90,8 +90,47 @@ Texto sobre botones de acento: negro sobre `lime-300` = 13.34; `moss-950` sobre 
 
 ---
 
-## 5. Logo (Fase 2)
+## 5. Logo (encargo original)
 
 - Marca: silueta abstracta de un capullo de tulipán, en un trazo continuo o forma simple, con un halo muy discreto. Debe funcionar a 16 px. Diseño original: no copiar el contorno de la fotografía.
 - Texto: **"sui"** en minúsculas, en Instrument Serif.
 - Entregables en `assets/brand/`: `sui-mark.svg`, `sui-logo-horizontal.svg`, versión monocroma lima, icono adaptativo de Android (primer plano sobre fondo negro) y favicon.
+
+---
+
+## 6. Logo (entregado en la Fase 2)
+
+- **Marca:** capullo de tulipán en una sola forma rellena, con tres puntas (una central más alta y dos laterales que se curvan hacia dentro) y un cuerpo esbelto. Degradado vertical `--sui-glow` a `--sui-lime-400` y halo radial muy discreto. Se revisó a 16, 32, 64 y 512 px (`reportes/capturas/02-logo-*.png`); la primera versión, más ancha, parecía una corona y se afinó.
+- **Archivos** en `assets/brand/`:
+  - `sui-mark.svg`: con halo.
+  - `sui-mark-mono.svg`: lima `#C8D838`, sin halo.
+  - `sui-favicon.svg`: sin halo y recortado para que se lea a 16 px.
+  - `sui-logo-horizontal.svg`: marca + "sui" en Instrument Serif, con la fuente incrustada.
+  - `sui-favicon.ico`: 16, 32 y 48 px.
+  - `android/ic_launcher_foreground_{432,1024}.png`: primer plano adaptativo, transparente, con la marca al 56 % dentro de la zona segura.
+  - `android/ic_launcher_{432,1024}.png`: versión con fondo negro.
+- Se regeneran con `npm run assets` (Edge). La web usa las copias de `src/Sui.Web/public/`.
+
+## 7. Componentes de la web
+
+| Componente | Reglas |
+|---|---|
+| `Button` | Variantes principal (lima con halo), secundario, fantasma y peligro (`--sui-error`). Altura mínima 44 px, foco con anillo lima, destello de rocío al pasar o enfocar, estado de carga y deshabilitado |
+| `Card` | `moss-950`, borde `moss-700`, radio 18 px, entrada con desvanecido |
+| `TextField` | Borde `leaf-500` en reposo y `lime-300` en foco; error por campo con icono; mostrar u ocultar contraseña; texto de 16 px (evita el zoom en móviles) |
+| `StatusIndicator` | Punto + texto: **En línea** (`glow`, pulso lento), **Sin conexión** (`leaf-500`), **En pausa** (`cream`) |
+| `AmbientBackground` | Canvas con 24 (móvil) o 36 partículas (luciérnagas y pétalos) en `glow` y `cream`, lentas y tenues. Se adapta a la densidad de píxeles, no captura clics y se detiene con `prefers-reduced-motion` y con la pestaña oculta |
+| `CodeDisplay` | Geist Mono, una sola línea, `glow` con halo; los lectores de pantalla lo oyen carácter a carácter |
+| `Countdown` | "El código vence en mm:ss"; el número que cambia no se anuncia: los lectores de pantalla oyen una vez la hora de vencimiento |
+| `Toast` y `ConfirmDialog` | Avisos en región `aria-live`; confirmación con el `<dialog>` nativo (foco atrapado y Escape) |
+
+Animaciones de 150 a 250 ms; todas se anulan con `prefers-reduced-motion`. Iconos solo de Lucide, con trazo de 1.5 a 1.75 px.
+
+## 8. El QR
+
+- La fiabilidad va antes que la estética: **módulos negros cuadrados sobre ficha crema** (`#F8E8A8`), corrección de errores **M**, **zona de silencio de 4 módulos** y 208 px. Solo la ficha tiene esquinas redondeadas, borde fino lima y halo sutil.
+- Nunca se invierten los colores ni se usa lima sobre negro.
+- Contenido: el `qrPayload` que devuelve la API (`sui://pair?c=XXXXXXXX`), sin reconstruirlo.
+- Verificado de dos formas:
+  - **Vitest:** se rasteriza la matriz y se decodifica con `jsqr`, en 26 contenidos distintos.
+  - **e2e en Edge:** se dibuja en un canvas el QR que se ve en pantalla y se decodifica.
