@@ -22,7 +22,10 @@ public sealed class HubTestClient : IAsyncDisposable
         _connection.On<DevicePresenceEvent>(nameof(IPresenceClient.DevicePresenceChanged), DeviceEvents.Add);
         _connection.On<LinkStatusEvent>(nameof(IPresenceClient.LinkStatusChanged), LinkEvents.Add);
         _connection.On<DeviceStatusEvent>(nameof(IPresenceClient.DeviceStatusChanged), StatusEvents.Add);
+        _connection.On<DeviceRemovedEvent>(nameof(IPresenceClient.DeviceRemoved), RemovedEvents.Add);
     }
+
+    public EventInbox<DeviceRemovedEvent> RemovedEvents { get; } = new();
 
     public EventInbox<DeviceStatusEvent> StatusEvents { get; } = new();
 

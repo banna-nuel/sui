@@ -128,14 +128,18 @@ public class AuthEndpointsTests(SuiApiFactory factory) : IClassFixture<SuiApiFac
         Assert.NotEqual(first.RefreshToken, second.RefreshToken);
         Assert.Equal(first.SessionId, second.SessionId);
 
-        // Reusar el token viejo se trata como un robo...
+        // El sucesor ya se usó: reusar el token viejo ya no puede ser un reintento de red.
+        var third = await TestApi.ReadAsync<AuthResponse>(await _api.PostAsync(
+            "/api/auth/refresh", new RefreshRequest { RefreshToken = second.RefreshToken }));
+
+        // Se trata como un robo...
         var reuse = await _api.PostAsync(
             "/api/auth/refresh", new RefreshRequest { RefreshToken = first.RefreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
 
-        // ...y se revoca la sesión entera: el token nuevo tampoco sirve ya.
+        // ...y se revoca la sesión entera: el token más nuevo tampoco sirve ya.
         var afterReuse = await _api.PostAsync(
-            "/api/auth/refresh", new RefreshRequest { RefreshToken = second.RefreshToken });
+            "/api/auth/refresh", new RefreshRequest { RefreshToken = third.RefreshToken });
         Assert.Equal(HttpStatusCode.Unauthorized, afterReuse.StatusCode);
     }
 

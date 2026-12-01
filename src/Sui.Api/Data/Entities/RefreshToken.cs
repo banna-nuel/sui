@@ -21,4 +21,13 @@ public sealed class RefreshToken
 
     /// <summary>Momento en que se rotó. Null mientras sigue vigente.</summary>
     public DateTime? UsedAt { get; set; }
+
+    /// <summary>El token que se emitió al rotar este (su sucesor).</summary>
+    public Guid? ReplacedByTokenId { get; set; }
+
+    /// <summary>
+    /// Invalidado sin haberse usado: pasa cuando un reintento dentro de la ventana de tolerancia
+    /// presenta el token anterior y este sucesor queda descartado.
+    /// </summary>
+    public DateTime? RevokedAt { get; set; }
 }

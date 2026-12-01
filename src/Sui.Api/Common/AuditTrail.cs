@@ -16,6 +16,9 @@ public static class AuditEvents
     public const string DeviceAuthFailed = "device.auth_failed";
     public const string DevicePaused = "device.paused";
     public const string DeviceResumed = "device.resumed";
+    public const string DeviceRemoved = "device.removed";
+    public const string ClaimTokenRenewed = "device.claim_token_renewed";
+    public const string RefreshRetryAccepted = "auth.refresh_retry_accepted";
     public const string PairingCodeCreated = "pairing.code_created";
     public const string PairingRedeemed = "pairing.redeemed";
     public const string PairingRedeemFailed = "pairing.redeem_failed";

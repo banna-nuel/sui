@@ -20,7 +20,12 @@ public interface IPresenceClient
     Task LinkStatusChanged(LinkStatusEvent change);
 
     Task DeviceStatusChanged(DeviceStatusEvent change);
+
+    Task DeviceRemoved(DeviceRemovedEvent change);
 }
+
+/// <summary>El usuario desvinculó el PC de su cuenta.</summary>
+public sealed record DeviceRemovedEvent(Guid DeviceId);
 
 /// <summary>El PC se pausó o se reanudó.</summary>
 public sealed record DeviceStatusEvent(Guid DeviceId, DeviceStatus Status);

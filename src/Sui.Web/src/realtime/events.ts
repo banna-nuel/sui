@@ -9,9 +9,10 @@ export const PresenceEvents = {
   DevicePresenceChanged: 'DevicePresenceChanged',
   LinkStatusChanged: 'LinkStatusChanged',
   DeviceStatusChanged: 'DeviceStatusChanged',
+  DeviceRemoved: 'DeviceRemoved',
 } as const;
 
-export type DeviceStatus = 'Unclaimed' | 'Active' | 'Paused';
+export type DeviceStatus = 'Unclaimed' | 'Active' | 'Paused' | 'Removed';
 
 export type LinkStatus = 'Active' | 'Revoked';
 
@@ -28,6 +29,11 @@ export interface LinkStatusEvent {
   deviceId: string;
   status: LinkStatus;
   mobileConnected: boolean;
+}
+
+/** El usuario desvinculó el PC de su cuenta. */
+export interface DeviceRemovedEvent {
+  deviceId: string;
 }
 
 /** El PC se pausó o se reanudó. */

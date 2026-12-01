@@ -60,6 +60,8 @@ public sealed class SuiDbContext(DbContextOptions<SuiDbContext> options) : DbCon
         token.HasIndex(t => t.TokenHash).IsUnique();
         // Si dos peticiones rotan el mismo token a la vez, solo una gana.
         token.Property(t => t.UsedAt).IsConcurrencyToken();
+        // Dos reintentos simultáneos dentro de la ventana de tolerancia: solo uno descarta al sucesor.
+        token.Property(t => t.RevokedAt).IsConcurrencyToken();
         token.HasOne(t => t.Session)
             .WithMany(s => s.RefreshTokens)
             .HasForeignKey(t => t.SessionId)

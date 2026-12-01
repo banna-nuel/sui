@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Monitor, Pause, Play, Unplug } from 'lucide-react';
+import { Monitor, Pause, Play, Unlink, Unplug } from 'lucide-react';
 import { api } from '../api/client';
 import { errorMessage, unwrap } from '../api/errors';
 import { Button } from '../components/Button';
@@ -20,6 +20,7 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
   const queryClient = useQueryClient();
   const toast = useToast();
   const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.devices });
@@ -50,6 +51,20 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
     },
     onError: (error) => {
       setConfirming(false);
+      toast(errorMessage(error), 'error');
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: (deviceId: string) =>
+      unwrap(api.DELETE('/api/devices/{deviceId}', { params: { path: { deviceId } } })),
+    onSuccess: () => {
+      setRemoving(false);
+      refresh();
+      toast('PC desvinculado');
+    },
+    onError: (error) => {
+      setRemoving(false);
       toast(errorMessage(error), 'error');
     },
   });
@@ -113,6 +128,25 @@ export function DeviceCard({ overview }: { overview: DeviceOverview | undefined 
         busy={disconnectAll.isPending}
         onConfirm={() => disconnectAll.mutate()}
         onCancel={() => setConfirming(false)}
+      />
+      <div className="mt-4 border-t border-sui-moss-800 pt-3">
+        <Button
+          variant="ghost"
+          icon={<Unlink className="size-4" strokeWidth={1.75} aria-hidden />}
+          onClick={() => setRemoving(true)}
+          className="w-full text-sui-error hover:text-sui-error sm:w-auto"
+        >
+          Desvincular este PC
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={removing}
+        title="¿Desvincular este PC?"
+        description="Se quitará de tu cuenta y se desconectarán sus celulares. Tendrás que volver a vincularlo desde el agente."
+        confirmLabel="Desvincular"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate(device.id)}
+        onCancel={() => setRemoving(false)}
       />
     </Card>
   );

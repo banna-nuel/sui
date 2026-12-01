@@ -7,6 +7,7 @@ using Sui.Api.Data.Entities;
 using Sui.Api.Realtime;
 using Sui.Api.Security;
 using Sui.Shared.Devices;
+using Sui.Shared.Pairing;
 using Sui.Shared.Realtime;
 
 namespace Sui.Api.Devices;
@@ -61,8 +62,7 @@ public sealed class DeviceService(
         audit.Record(AuditEvents.DeviceRegistered, userId: null, $"device={device.Id}");
         await db.SaveChangesAsync();
 
-        var claimUrl = $"{webAppOptions.Value.BaseUrl.TrimEnd('/')}/vincular?d={claimToken}";
-        return new RegisterDeviceResponse(device.Id, secret, claimToken, claimUrl, claimExpiresAt);
+        return new RegisterDeviceResponse(device.Id, secret, claimToken, BuildClaimUrl(claimToken), claimExpiresAt);
     }
 
     /// <summary>Nombre del PC del enlace de vinculación, para mostrarlo antes de pulsar el botón. No lo consume.</summary>
@@ -101,7 +101,7 @@ public sealed class DeviceService(
     {
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == request.DeviceId);
 
-        if (device is null || !hasher.Matches(request.DeviceSecret, device.SecretHash))
+        if (device is null || device.Status == DeviceStatus.Removed || !hasher.Matches(request.DeviceSecret, device.SecretHash))
         {
             audit.Record(AuditEvents.DeviceAuthFailed, device?.UserId, $"device={request.DeviceId}");
             await db.SaveChangesAsync();
@@ -126,7 +126,8 @@ public sealed class DeviceService(
 
     private async Task<DeviceDto> ChangeStatusAsync(Guid userId, Guid deviceId, DeviceStatus newStatus)
     {
-        var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId && d.UserId == userId)
+        var device = await db.Devices.SingleOrDefaultAsync(d =>
+                d.Id == deviceId && d.UserId == userId && d.Status != DeviceStatus.Removed)
             ?? throw Errors.DeviceNotFound();
 
         if (device.Status == newStatus)
@@ -148,6 +149,92 @@ public sealed class DeviceService(
         await notifier.DeviceStatusChangedAsync(userId, new DeviceStatusEvent(deviceId, newStatus));
         return device.ToDto(presence);
     }
+
+    /// <summary>Lo que el agente sabe de sí mismo: si está vinculado, su estado y su token de vinculación.</summary>
+    public async Task<DeviceSelfResponse> GetSelfAsync(Guid deviceId)
+    {
+        var device = await FindUsableDeviceAsync(deviceId);
+
+        var claimToken = device.Status != DeviceStatus.Unclaimed
+            ? ClaimTokenState.None
+            : device.ClaimTokenExpiresAt is { } expiresAt && expiresAt > Now
+                ? ClaimTokenState.Pending
+                : ClaimTokenState.Expired;
+
+        return new DeviceSelfResponse(
+            device.Id,
+            device.Name,
+            IsClaimed: device.UserId is not null,
+            device.Status,
+            claimToken,
+            claimToken == ClaimTokenState.None ? null : device.ClaimTokenExpiresAt);
+    }
+
+    /// <summary>Token de vinculación nuevo (el anterior deja de servir). Solo para un PC sin vincular.</summary>
+    public async Task<ClaimTokenResponse> RenewClaimTokenAsync(Guid deviceId)
+    {
+        var device = await FindUsableDeviceAsync(deviceId);
+        if (device.Status != DeviceStatus.Unclaimed)
+        {
+            throw Errors.DeviceAlreadyClaimed();
+        }
+
+        var claimToken = RandomTokens.Create();
+        var expiresAt = Now.AddMinutes(deviceOptions.Value.ClaimTokenMinutes);
+        device.ClaimTokenHash = hasher.Hash(claimToken);
+        device.ClaimTokenExpiresAt = expiresAt;
+        audit.Record(AuditEvents.ClaimTokenRenewed, userId: null, $"device={device.Id}");
+        await db.SaveChangesAsync();
+
+        return new ClaimTokenResponse(claimToken, BuildClaimUrl(claimToken), expiresAt);
+    }
+
+    /// <summary>
+    /// Desvincula el PC de la cuenta. Se marca como eliminado (no se borra: se conserva su historial),
+    /// se revocan sus enlaces y sus códigos, su secreto deja de servir y se avisa por el hub.
+    /// El agente, al enterarse (o al recibir 401), vuelve a registrarse desde cero.
+    /// </summary>
+    public async Task RemoveAsync(Guid userId, Guid deviceId)
+    {
+        var device = await db.Devices.SingleOrDefaultAsync(d =>
+                d.Id == deviceId && d.UserId == userId && d.Status != DeviceStatus.Removed)
+            ?? throw Errors.DeviceNotFound();
+
+        var now = Now;
+        device.Status = DeviceStatus.Removed;
+        device.SecretHash = hasher.Hash(RandomTokens.Create());
+        device.ClaimTokenHash = null;
+        device.ClaimTokenExpiresAt = null;
+        await InvalidatePendingCodesAsync(deviceId);
+
+        var links = await db.Links
+            .Where(l => l.DeviceId == deviceId && l.Status == LinkStatus.Active)
+            .ToListAsync();
+        foreach (var link in links)
+        {
+            link.Status = LinkStatus.Revoked;
+            link.RevokedAt = now;
+            link.RevokedReason = "device_removed";
+        }
+
+        audit.Record(AuditEvents.DeviceRemoved, userId, $"device={deviceId}");
+        await db.SaveChangesAsync();
+
+        foreach (var link in links)
+        {
+            await notifier.LinkStatusChangedAsync(userId, link.ToStatusEvent(presence));
+        }
+
+        await notifier.DeviceRemovedAsync(userId, new DeviceRemovedEvent(deviceId));
+    }
+
+    /// <summary>Un PC desvinculado ya no tiene credenciales válidas.</summary>
+    private async Task<Device> FindUsableDeviceAsync(Guid deviceId) =>
+        await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId && d.Status != DeviceStatus.Removed)
+        ?? throw Errors.InvalidDeviceCredentials();
+
+    private string BuildClaimUrl(string claimToken) =>
+        $"{webAppOptions.Value.BaseUrl.TrimEnd('/')}/vincular?d={claimToken}";
 
     /// <summary>Un código generado antes de pausar ya no sirve.</summary>
     private async Task InvalidatePendingCodesAsync(Guid deviceId)

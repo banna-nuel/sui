@@ -104,7 +104,8 @@ public sealed class AuthService(
 
     /// <summary>
     /// Rotación: el refresh token usado queda marcado y se entrega uno nuevo.
-    /// Si llega un token que ya se había usado, se asume robo y se revoca la sesión entera.
+    /// Reusar un token ya rotado se trata como robo y revoca la sesión, salvo un reintento de red
+    /// (ver HandleReusedTokenAsync).
     /// </summary>
     public async Task<AuthResult> RefreshAsync(string refreshToken)
     {
@@ -114,16 +115,15 @@ public sealed class AuthService(
             .ThenInclude(s => s.User)
             .SingleOrDefaultAsync(t => t.TokenHash == hash);
 
-        if (stored is null || stored.Session.IsRevoked)
+        // Un token descartado por un reintento ya no sirve, pero tampoco es señal de robo.
+        if (stored is null || stored.Session.IsRevoked || stored.RevokedAt is not null)
         {
             throw Errors.InvalidRefreshToken();
         }
 
         if (stored.UsedAt is not null)
         {
-            audit.Record(AuditEvents.RefreshReuseDetected, stored.Session.UserId, $"session={stored.SessionId}");
-            await RevokeSessionAsync(stored.Session, "refresh_reuse");
-            throw Errors.InvalidRefreshToken();
+            return await HandleReusedTokenAsync(stored);
         }
 
         if (stored.ExpiresAt <= Now)
@@ -132,7 +132,40 @@ public sealed class AuthService(
         }
 
         stored.UsedAt = Now;
+        return await RotateAsync(stored);
+    }
+
+    /// <summary>
+    /// Se presentó un token que ya se había rotado. Si es el inmediatamente anterior, llega dentro de
+    /// la ventana de tolerancia (Jwt:RefreshReuseLeewaySeconds) y su sucesor todavía no se usó, es un
+    /// reintento de red: se descarta el sucesor y se emite un par nuevo. En cualquier otro caso se
+    /// asume robo y se revoca la sesión entera.
+    /// </summary>
+    private async Task<AuthResult> HandleReusedTokenAsync(RefreshToken stored)
+    {
+        var successor = stored.ReplacedByTokenId is { } successorId
+            ? await db.RefreshTokens.SingleOrDefaultAsync(t => t.Id == successorId)
+            : null;
+        var leeway = TimeSpan.FromSeconds(jwtOptions.Value.RefreshReuseLeewaySeconds);
+        var isNetworkRetry = successor is { UsedAt: null, RevokedAt: null } && Now - stored.UsedAt!.Value <= leeway;
+
+        if (!isNetworkRetry)
+        {
+            audit.Record(AuditEvents.RefreshReuseDetected, stored.Session.UserId, $"session={stored.SessionId}");
+            await RevokeSessionAsync(stored.Session, "refresh_reuse");
+            throw Errors.InvalidRefreshToken();
+        }
+
+        successor!.RevokedAt = Now;
+        audit.Record(AuditEvents.RefreshRetryAccepted, stored.Session.UserId, $"session={stored.SessionId}");
+        return await RotateAsync(stored);
+    }
+
+    /// <summary>Emite el sucesor del token y guarda todo junto.</summary>
+    private async Task<AuthResult> RotateAsync(RefreshToken stored)
+    {
         var (newRefreshToken, newStoredToken) = AddRefreshToken(stored.Session);
+        stored.ReplacedByTokenId = newStoredToken.Id;
 
         try
         {
@@ -140,7 +173,7 @@ public sealed class AuthService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Otra petición rotó este mismo token en el mismo instante.
+            // Otra petición rotó (o descartó) este mismo token en el mismo instante: solo una gana.
             throw Errors.InvalidRefreshToken();
         }
 

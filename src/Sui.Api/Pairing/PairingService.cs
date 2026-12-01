@@ -55,7 +55,8 @@ public sealed class PairingService(
 {
     public async Task<PairingSessionResponse> CreateSessionAsync(Guid userId, Guid deviceId)
     {
-        var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId && d.UserId == userId)
+        var device = await db.Devices.SingleOrDefaultAsync(d =>
+                d.Id == deviceId && d.UserId == userId && d.Status != DeviceStatus.Removed)
             ?? throw Errors.DeviceNotFound();
 
         if (device.Status == DeviceStatus.Paused)

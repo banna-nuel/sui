@@ -416,6 +416,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** El agente consulta si ya está vinculado, su estado y su token de vinculación. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceSelfResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/self/claim-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** El agente pide un token de vinculación nuevo (solo si aún no está vinculado). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClaimTokenResponse"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Desvincula el PC de la cuenta. Habrá que volver a vincularlo desde el agente. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices": {
         parameters: {
             query?: never;
@@ -949,6 +1093,14 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        ClaimTokenResponse: {
+            claimToken: string;
+            claimUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @enum {unknown} */
+        ClaimTokenState: "None" | "Pending" | "Expired";
         /** @enum {unknown} */
         ClientType: "Web" | "Mobile";
         CreatePairingSessionRequest: {
@@ -971,8 +1123,18 @@ export interface components {
             activeLink: null | components["schemas"]["LinkDto"];
             pendingPairing: null | components["schemas"]["PendingPairingDto"];
         };
+        DeviceSelfResponse: {
+            /** Format: uuid */
+            deviceId: string;
+            name: string;
+            isClaimed: boolean;
+            status: components["schemas"]["DeviceStatus"];
+            claimToken: components["schemas"]["ClaimTokenState"];
+            /** Format: date-time */
+            claimTokenExpiresAt: null | string;
+        };
         /** @enum {unknown} */
-        DeviceStatus: "Unclaimed" | "Active" | "Paused";
+        DeviceStatus: "Unclaimed" | "Active" | "Paused" | "Removed";
         DeviceTokenRequest: {
             /** Format: uuid */
             deviceId: string;

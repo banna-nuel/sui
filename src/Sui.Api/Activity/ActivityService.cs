@@ -72,6 +72,8 @@ public sealed class ActivityService(SuiDbContext db)
         AuditEvents.LoginFailed => "Intento de inicio de sesión fallido",
         AuditEvents.Logout => "Sesión cerrada",
         AuditEvents.RefreshReuseDetected => "Se cerró una sesión por seguridad",
+        AuditEvents.RefreshRetryAccepted => "Sesión renovada tras un reintento de red",
+        AuditEvents.DeviceRemoved => "PC desvinculado",
         AuditEvents.DeviceClaimed => "PC vinculado a tu cuenta",
         AuditEvents.DeviceAuthFailed => "Un PC no pudo identificarse",
         AuditEvents.DevicePaused => "Agente en pausa",

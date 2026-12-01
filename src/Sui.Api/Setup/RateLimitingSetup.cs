@@ -24,6 +24,9 @@ public sealed class RateLimitOptions
 
     /// <summary>Consultas y acciones de una cuenta con sesión iniciada (dashboard). Por usuario.</summary>
     public int AccountPerMinute { get; set; } = 120;
+
+    /// <summary>Consultas del agente con su token de PC (estado, renovar vinculación). Por PC.</summary>
+    public int AgentPerMinute { get; set; } = 60;
 }
 
 public static class RateLimitPolicies
@@ -32,6 +35,7 @@ public static class RateLimitPolicies
     public const string Devices = "devices";
     public const string Pairing = "pairing";
     public const string Account = "account";
+    public const string Agent = "agent";
 }
 
 /// <summary>
@@ -58,6 +62,8 @@ public static class RateLimitingSetup
                 PerMinute(context, ByUserOrIp(context), limits => limits.PairingPerMinute));
             options.AddPolicy(RateLimitPolicies.Account, context =>
                 PerMinute(context, ByUserOrIp(context), limits => limits.AccountPerMinute));
+            options.AddPolicy(RateLimitPolicies.Agent, context =>
+                PerMinute(context, ByDeviceOrIp(context), limits => limits.AgentPerMinute));
         });
 
         return services;
@@ -85,6 +91,11 @@ public static class RateLimitingSetup
         var isUser = context.User.Identity?.IsAuthenticated == true && !context.User.IsDevice();
         return isUser ? "user:" + context.User.GetUserId() : ByIp(context);
     }
+
+    private static string ByDeviceOrIp(HttpContext context) =>
+        context.User.Identity?.IsAuthenticated == true && context.User.IsDevice()
+            ? "device:" + context.User.GetDeviceId()
+            : ByIp(context);
 
     private static async ValueTask WriteRejectionAsync(OnRejectedContext context, CancellationToken cancellationToken)
     {

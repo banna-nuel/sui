@@ -64,8 +64,8 @@ public sealed class PresenceHub(
         var deviceId = Context.User!.GetDeviceId();
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == deviceId);
 
-        // Un PC sin dueño todavía no tiene a quién avisar: se rechaza la conexión.
-        if (device?.UserId is not { } ownerId || device.Status == DeviceStatus.Unclaimed)
+        // Un PC sin dueño todavía no tiene a quién avisar, y uno desvinculado ya no pertenece a nadie.
+        if (device?.UserId is not { } ownerId || device.Status is DeviceStatus.Unclaimed or DeviceStatus.Removed)
         {
             return false;
         }

@@ -35,6 +35,9 @@ public class OpenApiTests(DevelopmentSuiApiFactory factory) : IClassFixture<Deve
             "/api/devices/{deviceId}/pause",
             "/api/devices/{deviceId}/resume",
             "/api/activity",
+            "/api/devices/self",
+            "/api/devices/self/claim-token",
+            "/api/devices/{deviceId}",
         ];
 
         Assert.All(expected, path => Assert.Contains(path, paths));

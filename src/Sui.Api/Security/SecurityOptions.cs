@@ -26,6 +26,13 @@ public sealed class JwtOptions
 
     [Range(1, 365)]
     public int RefreshTokenDays { get; set; } = 30;
+
+    /// <summary>
+    /// Segundos durante los que reusar el refresh token inmediatamente anterior se trata como un
+    /// reintento de red y no como un robo (ver AuthService.RefreshAsync).
+    /// </summary>
+    [Range(0, 120)]
+    public int RefreshReuseLeewaySeconds { get; set; } = 10;
 }
 
 /// <summary>

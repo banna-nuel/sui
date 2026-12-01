@@ -367,6 +367,110 @@
         }
       }
     },
+    "/api/devices/self": {
+      "get": {
+        "tags": [
+          "PCs"
+        ],
+        "summary": "El agente consulta si ya está vinculado, su estado y su token de vinculación.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceSelfResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/self/claim-token": {
+      "post": {
+        "tags": [
+          "PCs"
+        ],
+        "summary": "El agente pide un token de vinculación nuevo (solo si aún no está vinculado).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/devices/{deviceId}": {
+      "delete": {
+        "tags": [
+          "PCs"
+        ],
+        "summary": "Desvincula el PC de la cuenta. Habrá que volver a vincularlo desde el agente.",
+        "parameters": [
+          {
+            "name": "deviceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/devices": {
       "get": {
         "tags": [
@@ -901,6 +1005,33 @@
           }
         }
       },
+      "ClaimTokenResponse": {
+        "required": [
+          "claimToken",
+          "claimUrl",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "claimToken": {
+            "type": "string"
+          },
+          "claimUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClaimTokenState": {
+        "enum": [
+          "None",
+          "Pending",
+          "Expired"
+        ]
+      },
       "ClientType": {
         "enum": [
           "Web",
@@ -989,11 +1120,48 @@
           }
         }
       },
+      "DeviceSelfResponse": {
+        "required": [
+          "deviceId",
+          "name",
+          "isClaimed",
+          "status",
+          "claimToken",
+          "claimTokenExpiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isClaimed": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeviceStatus"
+          },
+          "claimToken": {
+            "$ref": "#/components/schemas/ClaimTokenState"
+          },
+          "claimTokenExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "DeviceStatus": {
         "enum": [
           "Unclaimed",
           "Active",
-          "Paused"
+          "Paused",
+          "Removed"
         ]
       },
       "DeviceTokenRequest": {
@@ -1426,7 +1594,7 @@
   },
   "security": [
     {
-      "Bearer": [ ]
+      "Bearer": []
     }
   ],
   "tags": [

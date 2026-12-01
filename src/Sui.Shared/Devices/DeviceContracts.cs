@@ -13,7 +13,35 @@ public enum DeviceStatus
 
     /// <summary>Vinculado, pero el usuario pausó el agente.</summary>
     Paused = 3,
+
+    /// <summary>El usuario lo desvinculó. Sus credenciales ya no sirven; el agente debe registrarse de nuevo.</summary>
+    Removed = 4,
 }
+
+/// <summary>Estado del token de vinculación de un PC todavía sin vincular.</summary>
+public enum ClaimTokenState
+{
+    /// <summary>No hay token (el PC ya está vinculado).</summary>
+    None = 1,
+
+    /// <summary>Hay un token vigente: el usuario puede vincular el PC.</summary>
+    Pending = 2,
+
+    /// <summary>El token venció: hay que pedir uno nuevo.</summary>
+    Expired = 3,
+}
+
+/// <summary>Lo que el agente sabe de sí mismo. Nunca incluye secretos ni datos de la cuenta.</summary>
+public sealed record DeviceSelfResponse(
+    Guid DeviceId,
+    string Name,
+    bool IsClaimed,
+    DeviceStatus Status,
+    ClaimTokenState ClaimToken,
+    DateTime? ClaimTokenExpiresAt);
+
+/// <summary>Token de vinculación nuevo para un PC todavía sin vincular.</summary>
+public sealed record ClaimTokenResponse(string ClaimToken, string ClaimUrl, DateTime ExpiresAt);
 
 public sealed record RegisterDeviceRequest
 {

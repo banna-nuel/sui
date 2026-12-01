@@ -3,6 +3,7 @@ using Sui.Api.Common;
 using Sui.Api.Data;
 using Sui.Api.Data.Entities;
 using Sui.Api.Realtime;
+using Sui.Shared.Devices;
 using Sui.Shared.Pairing;
 
 namespace Sui.Api.Pairing;
@@ -110,7 +111,7 @@ public sealed class LinkService(
         var now = Now;
 
         var devices = await db.Devices
-            .Where(d => d.UserId == userId)
+            .Where(d => d.UserId == userId && d.Status != DeviceStatus.Removed)
             .OrderBy(d => d.CreatedAt)
             .ToListAsync();
         var deviceIds = devices.Select(d => d.Id).ToList();

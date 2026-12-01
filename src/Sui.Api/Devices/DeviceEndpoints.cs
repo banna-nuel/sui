@@ -31,7 +31,28 @@ public static class DeviceEndpoints
             .WithValidation<DeviceTokenRequest>()
             .ProducesProblem(StatusCodes.Status401Unauthorized);
 
+        // --- Lo usa el agente con su token de PC: límite por PC ---
+
+        group.MapGet("/self", GetSelfAsync)
+            .WithSummary("El agente consulta si ya está vinculado, su estado y su token de vinculación.")
+            .RequireAuthorization(SuiPolicies.Device)
+            .RequireRateLimiting(RateLimitPolicies.Agent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
+
+        group.MapPost("/self/claim-token", RenewClaimTokenAsync)
+            .WithSummary("El agente pide un token de vinculación nuevo (solo si aún no está vinculado).")
+            .RequireAuthorization(SuiPolicies.Device)
+            .RequireRateLimiting(RateLimitPolicies.Agent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         // --- Lo usa la persona con sesión iniciada: límite por usuario ---
+
+        group.MapDelete("/{deviceId:guid}", RemoveAsync)
+            .WithSummary("Desvincula el PC de la cuenta. Habrá que volver a vincularlo desde el agente.")
+            .RequireAuthorization(SuiPolicies.User)
+            .RequireRateLimiting(RateLimitPolicies.Account)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("", ListAsync)
             .WithSummary("PCs de la cuenta con su estado, en línea o no, enlace activo y código pendiente.")
@@ -105,6 +126,24 @@ public static class DeviceEndpoints
     {
         var device = await devices.ClaimAsync(user.GetUserId(), request.ClaimToken);
         return TypedResults.Ok(device);
+    }
+
+    private static async Task<Ok<DeviceSelfResponse>> GetSelfAsync(ClaimsPrincipal device, DeviceService devices)
+    {
+        var self = await devices.GetSelfAsync(device.GetDeviceId());
+        return TypedResults.Ok(self);
+    }
+
+    private static async Task<Ok<ClaimTokenResponse>> RenewClaimTokenAsync(ClaimsPrincipal device, DeviceService devices)
+    {
+        var claimToken = await devices.RenewClaimTokenAsync(device.GetDeviceId());
+        return TypedResults.Ok(claimToken);
+    }
+
+    private static async Task<NoContent> RemoveAsync(Guid deviceId, ClaimsPrincipal user, DeviceService devices)
+    {
+        await devices.RemoveAsync(user.GetUserId(), deviceId);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Ok<DeviceDto>> PauseAsync(Guid deviceId, ClaimsPrincipal user, DeviceService devices)

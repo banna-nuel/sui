@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Sui.Api.Auth;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Sui.Api.Common;
@@ -70,6 +72,21 @@ public sealed class PairingTestContext : IAsyncDisposable
     {
         await using var db = Database.CreateContext();
         var service = new LinkService(db, Presence, Notifier, CreateAudit(db), Time);
+        return await operation(service);
+    }
+
+    /// <summary>Ejecuta una operación del servicio de autenticación (tolerancia del refresh: 10 s).</summary>
+    public async Task<T> WithAuthAsync<T>(Func<AuthService, Task<T>> operation)
+    {
+        await using var db = Database.CreateContext();
+        var jwt = Options.Create(new JwtOptions
+        {
+            SigningKey = "clave-jwt-para-pruebas-unitarias-de-32-caracteres",
+            RefreshReuseLeewaySeconds = 10,
+        });
+        var links = new LinkService(db, Presence, Notifier, CreateAudit(db), Time);
+        var service = new AuthService(
+            db, new PasswordHasher<User>(), Hasher, new AccessTokenIssuer(jwt, Time), links, CreateAudit(db), Time, jwt);
         return await operation(service);
     }
 
@@ -168,6 +185,18 @@ public sealed class RecordingPresenceNotifier : IPresenceNotifier
     public List<DevicePresenceEvent> DeviceEvents { get; } = [];
 
     public List<DeviceStatusEvent> StatusEvents { get; } = [];
+
+    public List<DeviceRemovedEvent> RemovedEvents { get; } = [];
+
+    public Task DeviceRemovedAsync(Guid ownerUserId, DeviceRemovedEvent change)
+    {
+        lock (_lock)
+        {
+            RemovedEvents.Add(change);
+        }
+
+        return Task.CompletedTask;
+    }
 
     public Task DeviceStatusChangedAsync(Guid ownerUserId, DeviceStatusEvent change)
     {

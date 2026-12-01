@@ -6,7 +6,8 @@ import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
 import { getFreshAccessToken } from '../auth/session';
 import { patchDevice, queryKeys } from '../lib/queries';
 import { PRESENCE_HUB_PATH, PresenceEvents } from './events';
-import type { DevicePresenceEvent, DeviceStatusEvent, LinkStatusEvent } from './events';
+import type { DevicePresenceEvent, DeviceRemovedEvent, DeviceStatusEvent, LinkStatusEvent } from './events';
+import type { DeviceOverview } from '../lib/queries';
 
 export type RealtimeState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
@@ -57,6 +58,13 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
         ...overview,
         device: { ...overview.device, status: change.status },
       }));
+      refreshFromApi(queryClient);
+    });
+
+    connection.on(PresenceEvents.DeviceRemoved, (change: DeviceRemovedEvent) => {
+      queryClient.setQueryData<DeviceOverview[]>(queryKeys.devices, (devices) =>
+        devices?.filter((overview) => overview.device.id !== change.deviceId),
+      );
       refreshFromApi(queryClient);
     });
 

@@ -40,6 +40,7 @@ public class SuiApiFactory : WebApplicationFactory<Program>
                 ["RateLimits:DevicesPerMinute"] = "1000",
                 ["RateLimits:PairingPerMinute"] = "1000",
                 ["RateLimits:AccountPerMinute"] = "1000",
+                ["RateLimits:AgentPerMinute"] = "1000",
             }));
     }
 
