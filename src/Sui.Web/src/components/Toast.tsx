@@ -21,8 +21,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback<ShowToast>((message, tone = 'info') => {
     const id = ++nextId.current;
-    setToasts((current) => [...current, { id, message, tone }]);
-    setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), 4500);
+    setToasts((current) => [...current, { id, message, tone }].slice(-2));
+    setTimeout(() => setToasts((current) => current.filter((toast) => toast.id !== id)), 3500);
   }, []);
 
   return (
@@ -31,12 +31,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex flex-col items-center gap-2 px-4"
+        className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center gap-2 px-4 max-sm:[&>*:not(:last-child)]:hidden" style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`sui-enter flex max-w-md items-center gap-2 rounded-xl border bg-sui-moss-900 px-4 py-3 text-sm text-sui-text shadow-lg ${toast.tone === 'error' ? 'border-sui-error/60' : 'border-sui-moss-600'}`}
+            className={`sui-enter flex max-w-md items-center gap-2 rounded-full border bg-sui-moss-900/95 px-4 py-2 text-sm text-sui-text shadow-lg ${toast.tone === 'error' ? 'border-sui-error/60' : 'border-sui-moss-600'}`}
           >
             {toast.tone === 'error' ? (
               <TriangleAlert className="size-4 shrink-0 text-sui-error" strokeWidth={1.75} aria-hidden />

@@ -42,10 +42,21 @@
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
-html,
-body {
+/* Solo html pinta el fondo: si body también lo hiciera, taparía el canvas de AmbientBackground. */
+html {
   background: var(--sui-black);
   color: var(--sui-text);
+}
+
+body {
+  background: transparent;
+  color: var(--sui-text);
+}
+
+/* 1. Edge dibuja su propio botón de mostrar contraseña y de borrar: se ocultan, queda solo el nuestro. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
 }
 
 body {

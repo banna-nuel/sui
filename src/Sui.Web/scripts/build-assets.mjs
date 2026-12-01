@@ -59,6 +59,14 @@ async function main() {
       await renderSvg(page, readSvg('sui-logo-horizontal.svg'), 480, 160, '#000000'),
     );
 
+    // Variantes del logo para elegir (assets/brand/variantes): vistas a 16, 64 y 512 px sobre negro.
+    for (const [name, file] of [['variante-1', 'sui-variante-1-petalos.svg'], ['variante-2', 'sui-variante-2-trazo.svg']]) {
+      const svg = readFileSync(join(brandDir, 'variantes', file), 'utf8');
+      for (const size of [16, 64, 512]) {
+        writeFileSync(join(captureDir, `03-logo-${name}-${size}px.png`), await renderSvg(page, svg, size, size, '#000000'));
+      }
+    }
+
     // Héroe del login: WebP redimensionado.
     const heroPng = readFileSync(join(repoRoot, 'tulipan-verde.png'));
     const webp = await toWebp(page, heroPng, 1000, 0.8);

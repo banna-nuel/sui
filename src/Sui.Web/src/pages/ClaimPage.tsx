@@ -65,10 +65,13 @@ export function ClaimPage() {
           <p role="status">Buscando el PC</p>
         ) : (
           <>
-            <p className="font-serif text-3xl text-sui-text" data-testid="claim-device-name">
-              {info.data.deviceName}
+            <p>Al vincularlo, podrás controlarlo desde el chat de tu celular.</p>
+            <p className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-sui-moss-700 bg-sui-moss-900 px-3 py-2 text-sui-text">
+              <Monitor className="size-4 shrink-0 text-sui-lime-300" strokeWidth={1.75} aria-hidden />
+              <span className="truncate" data-testid="claim-device-name">
+                {info.data.deviceName}
+              </span>
             </p>
-            <p className="mt-2">Al vincularlo, podrás controlarlo desde el chat de tu celular.</p>
             <div className="mt-6 flex flex-col gap-3">
               <FormError message={claim.isError ? errorMessage(claim.error) : undefined} />
               <Button className="w-full" loading={claim.isPending} onClick={() => claim.mutate()}>

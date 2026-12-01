@@ -10,11 +10,20 @@ test('recorrido completo: registro, vincular PC, emparejar, desconectar, pausar 
   const viewport = testInfo.project.name;
   const email = `e2e-${Date.now()}-${viewport}@sui.test`;
   const pcName = viewport === 'movil' ? 'Portátil de casa' : 'Escritorio del estudio';
-  const capture = (name: string) => page.screenshot({ path: `${CAPTURES}/02-${name}-${viewport}.png`, fullPage: true });
+  const capture = (name: string) => page.screenshot({ path: `${CAPTURES}/03-${name}-${viewport}.png`, fullPage: true });
   const pairingCard = page.getByRole('region', { name: 'Emparejar celular' });
   const deviceStatus = page.getByTestId('device-status');
 
   await test.step('registro por la interfaz', async () => {
+    if (viewport === 'movil') {
+      // El héroe debe mostrar la flor completa también en pantallas de 360 px.
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto('/login');
+      await expect(page.getByRole('heading', { name: 'Hola de nuevo' })).toBeVisible();
+      await page.screenshot({ path: `${CAPTURES}/03-login-360px-movil.png` });
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Hola de nuevo' })).toBeVisible();
     await capture('login');
@@ -81,6 +90,17 @@ test('recorrido completo: registro, vincular PC, emparejar, desconectar, pausar 
     await expect(deviceStatus).toContainText('En pausa');
     await expect(pairingCard.getByRole('button', { name: 'Obtener código' })).toBeDisabled();
     await capture('dashboard-en-pausa');
+
+    // Captura real del viewport (no de página completa) con los botones a la vista y el aviso visible.
+    const resume = page.getByRole('button', { name: 'Reanudar' });
+    await resume.scrollIntoViewIfNeeded();
+    const toast = page.getByRole('status').filter({ hasText: 'Agente en pausa' }).locator('div').first();
+    await page.screenshot({ path: `${CAPTURES}/03-avisos-viewport-${viewport}.png` });
+    const [toastBox, resumeBox] = [await toast.boundingBox(), await resume.boundingBox()];
+    const overlaps = !!toastBox && !!resumeBox && toastBox.y < resumeBox.y + resumeBox.height && resumeBox.y < toastBox.y + toastBox.height;
+    testInfo.annotations.push({ type: 'aviso-sobre-boton', description: String(overlaps) });
+    // Aunque coincidan en pantalla, el aviso no captura toques: el botón sigue funcionando.
+    expect(await page.getByRole('status').filter({ hasText: 'Agente en pausa' }).evaluate((element) => getComputedStyle(element).pointerEvents)).toBe('none');
 
     await page.getByRole('button', { name: 'Reanudar' }).click();
     await expect(deviceStatus).toContainText('En línea');

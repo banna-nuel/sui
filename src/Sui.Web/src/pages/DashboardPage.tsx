@@ -24,7 +24,7 @@ function Dashboard() {
     <div className="min-h-dvh">
       <AmbientBackground />
       <Header />
-      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
+      <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 sm:px-6 sm:pt-8">
         <h1 className="sr-only">Panel de Sui</h1>
         <RealtimeNotice />
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">

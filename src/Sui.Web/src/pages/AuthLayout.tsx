@@ -16,9 +16,11 @@ interface AuthLayoutProps {
 export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-2">
-      <div className="relative h-40 overflow-hidden sm:h-56 lg:h-auto">
-        <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[68%_38%]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/25 lg:bg-gradient-to-r lg:from-black/10 lg:via-black/35 lg:to-black" />
+      <AmbientBackground />
+      <div className="relative h-56 overflow-hidden sm:h-72 lg:h-auto">
+        {/* En móvil se encuadra la parte de arriba para que se vea el capullo completo. */}
+        <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_8%] lg:object-[68%_38%]" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent lg:bg-gradient-to-r lg:from-black/10 lg:via-black/35 lg:to-black" />
         <p className="absolute bottom-12 left-12 hidden max-w-xs font-serif text-4xl leading-tight text-sui-text lg:block">
           Tu PC, a un mensaje de distancia.
         </p>
@@ -41,10 +43,12 @@ export function CenteredPage({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <AmbientBackground />
-      <header className="px-4 py-5 sm:px-6">
-        <Link to="/" className="sui-focus inline-flex rounded-lg" aria-label="Ir al inicio">
-          <Logo />
-        </Link>
+      <header className="border-b border-sui-moss-800">
+        <div className="mx-auto flex h-16 max-w-5xl items-center px-4 sm:px-6">
+          <Link to="/" className="sui-focus inline-flex rounded-lg" aria-label="Ir al inicio">
+            <Logo />
+          </Link>
+        </div>
       </header>
       <main className="flex flex-1 items-center justify-center px-4 pb-16 sm:px-6">
         <div className="sui-enter w-full max-w-md rounded-[18px] border border-sui-moss-700 bg-sui-moss-950 p-6 sm:p-8">

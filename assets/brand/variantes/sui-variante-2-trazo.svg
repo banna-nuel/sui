@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="sui">
+  <!-- Variante 2: el mismo capullo en un solo trazo continuo fino, con un punto de luz. -->
+  <defs>
+    <radialGradient id="v2-light" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#D8E828" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#D8E828" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="none" stroke="#C8D838" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+        d="M16 3.6C20.6 6.6 23.6 11.6 23.6 17.1C23.6 22.6 20.3 26.6 16 26.6C11.7 26.6 8.4 22.6 8.4 17.1C8.4 11.6 11.4 6.6 16 3.6C13.4 12.4 15.2 21.2 20.1 25.1"/>
+  <circle cx="20.6" cy="9.6" r="3" fill="url(#v2-light)"/>
+  <circle cx="20.6" cy="9.6" r="1.1" fill="#D8E828"/>
+</svg>
