@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
@@ -7,9 +7,12 @@
     <IsPackable>false</IsPackable>
     <!-- xUnit v3: los proyectos de prueba son ejecutables. -->
     <OutputType>Exe</OutputType>
+    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
@@ -17,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sui.Agent\Sui.Agent.csproj" />
+    <!-- Prueba de integración: el agente real contra la API completa en memoria. -->
+    <ProjectReference Include="..\..\src\Sui.Api\Sui.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

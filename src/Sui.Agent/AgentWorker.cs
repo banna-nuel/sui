@@ -1,24 +1,14 @@
+using Sui.Agent.Lifecycle;
+
 namespace Sui.Agent;
 
-/// <summary>
-/// Trabajo en segundo plano del agente. Por ahora solo registra que arrancó y que se detuvo;
-/// en la Fase 3 aquí vivirá la conexión saliente a la API.
-/// </summary>
-public sealed class AgentWorker(ILogger<AgentWorker> logger) : BackgroundService
+/// <summary>Trabajo en segundo plano del agente: ejecuta la máquina de estados hasta que se detiene.</summary>
+public sealed class AgentWorker(AgentLifecycle lifecycle, ILogger<AgentWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation("Agente de Sui iniciado.");
-
-        try
-        {
-            await Task.Delay(Timeout.Infinite, stoppingToken);
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelación normal al detener el agente.
-        }
-
+        await lifecycle.RunAsync(stoppingToken);
         logger.LogInformation("Agente de Sui detenido.");
     }
 }
