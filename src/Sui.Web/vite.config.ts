@@ -1,16 +1,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 // Dirección de Sui.Api en desarrollo (perfil "https" de src/Sui.Api/Properties/launchSettings.json).
-// Si cambias ese puerto, cámbialo también aquí.
-const apiTarget = 'https://localhost:7120';
+// Las pruebas de punta a punta la cambian con la variable SUI_API_URL.
+const apiTarget = process.env.SUI_API_URL ?? 'https://localhost:7120';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     strictPort: true,
-    // Vite reenvía /api y /hubs a la API. Así, en desarrollo, el navegador ve un solo origen.
+    // Vite reenvía /api y /hubs a la API. Así, en desarrollo, el navegador ve un solo origen
+    // y la cookie del refresh token funciona sin configuración extra.
     // secure: false porque Node no confía en el certificado de desarrollo de ASP.NET Core.
     proxy: {
       '/api': { target: apiTarget, secure: false },

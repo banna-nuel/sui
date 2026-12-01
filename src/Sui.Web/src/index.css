@@ -1,18 +1,146 @@
-/* Estilos mínimos del esqueleto. El sistema de diseño (tokens de docs/DISENO.md) llega en la Fase 2. */
+@import "tailwindcss";
+
+/* Tokens de docs/DISENO.md. Fuente de verdad: tulipan-verde.png. */
 :root {
+  --sui-black: #000000;
+  --sui-void: #030400;
+  --sui-moss-950: #070d00;
+  --sui-moss-900: #0c1101;
+  --sui-moss-800: #131b02;
+  --sui-moss-700: #233006;
+  --sui-moss-600: #3d540e;
+  --sui-leaf-500: #648217;
+  --sui-lime-400: #a9bd2c;
+  --sui-lime-300: #c8d838;
+  --sui-glow: #d8e828;
+  --sui-cream: #f8e8a8;
+  --sui-text: #eef2d2;
+  --sui-text-muted: #8fa05a;
+  --sui-error: #e07a5f;
   color-scheme: dark;
+}
+
+/* Los mismos tokens como utilidades de Tailwind: bg-sui-moss-900, text-sui-glow, etc. */
+@theme inline {
+  --color-sui-black: var(--sui-black);
+  --color-sui-void: var(--sui-void);
+  --color-sui-moss-950: var(--sui-moss-950);
+  --color-sui-moss-900: var(--sui-moss-900);
+  --color-sui-moss-800: var(--sui-moss-800);
+  --color-sui-moss-700: var(--sui-moss-700);
+  --color-sui-moss-600: var(--sui-moss-600);
+  --color-sui-leaf-500: var(--sui-leaf-500);
+  --color-sui-lime-400: var(--sui-lime-400);
+  --color-sui-lime-300: var(--sui-lime-300);
+  --color-sui-glow: var(--sui-glow);
+  --color-sui-cream: var(--sui-cream);
+  --color-sui-text: var(--sui-text);
+  --color-sui-text-muted: var(--sui-text-muted);
+  --color-sui-error: var(--sui-error);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
+
+html,
+body {
+  background: var(--sui-black);
+  color: var(--sui-text);
 }
 
 body {
   margin: 0;
-  background: #000000;
-  color: #eef2d2;
-  font-family: system-ui, sans-serif;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.placeholder {
-  min-height: 100vh;
-  display: grid;
-  place-content: center;
-  text-align: center;
+/* Resplandor: sutil y escaso (botón principal, en línea, código, foco). */
+.sui-halo {
+  box-shadow:
+    0 0 0 1px rgb(216 232 40 / 0.28),
+    0 0 28px -6px rgb(216 232 40 / 0.4);
+}
+
+.sui-text-halo {
+  text-shadow: 0 0 22px rgb(216 232 40 / 0.35);
+}
+
+/* Gota de rocío: un destello en el borde superior al pasar el cursor o enfocar. */
+.sui-dew {
+  position: relative;
+  isolation: isolate;
+}
+
+.sui-dew::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90px 1.5px at 50% 0, rgb(248 232 168 / 0.75), transparent 70%);
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+
+.sui-dew:hover::after,
+.sui-dew:focus-visible::after {
+  opacity: 1;
+}
+
+/* Foco visible: anillo lima con halo. */
+.sui-focus:focus-visible {
+  outline: 2px solid var(--sui-lime-300);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgb(216 232 40 / 0.14);
+}
+
+@keyframes sui-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(216 232 40 / 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(216 232 40 / 0);
+  }
+}
+
+.sui-pulse {
+  animation: sui-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes sui-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.sui-enter {
+  animation: sui-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes sui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sui-spin {
+  animation: sui-spin 900ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -496,3 +496,7 @@ src/Sui.Web/dist/
 
 # Ajustes locales de Claude Code (personales, no se versionan)
 .claude/settings.local.json
+
+# Frontend: resultados de pruebas de Playwright
+src/Sui.Web/test-results/
+src/Sui.Web/playwright-report/
