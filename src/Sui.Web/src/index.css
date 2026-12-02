@@ -74,6 +74,11 @@ body {
     0 0 28px -6px rgb(216 232 40 / 0.4);
 }
 
+/* Un botón deshabilitado no brilla: el halo es para lo que se puede usar ahora. */
+.sui-halo:disabled {
+  box-shadow: none;
+}
+
 .sui-text-halo {
   text-shadow: 0 0 22px rgb(216 232 40 / 0.35);
 }

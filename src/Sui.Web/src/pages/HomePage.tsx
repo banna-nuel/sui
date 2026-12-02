@@ -66,7 +66,7 @@ function Hero({ signedIn }: { signedIn: boolean }) {
         >
           Tu PC, a <Accent tone="lime">un mensaje</Accent> de distancia.
         </h1>
-        <p className="mt-6 max-w-xl text-base leading-relaxed text-sui-text-muted sm:text-lg">
+        <p className="mt-6 max-w-md text-base leading-relaxed text-sui-text-muted sm:text-lg lg:max-w-xl">
           Vincula tu PC con tu cuenta, empareja tu celular con un código de un solo uso y mira desde el panel, en vivo, si tu
           PC está en línea.
         </p>

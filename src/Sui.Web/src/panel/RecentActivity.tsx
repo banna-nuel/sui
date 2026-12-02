@@ -18,10 +18,10 @@ export function RecentActivity() {
       actions={
         <Link
           to="/panel/actividad"
-          aria-label="Ver toda la actividad"
           className="sui-focus rounded font-serif text-lg italic text-sui-lime-300 underline-offset-4 hover:underline"
         >
-          Ver todo
+          {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3): "Ver todo en Actividad". */}
+          Ver todo<span className="sr-only"> en Actividad</span>
         </Link>
       }
     >

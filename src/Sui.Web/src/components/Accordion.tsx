@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 
@@ -14,6 +14,13 @@ export interface AccordionItem {
  */
 export function Accordion({ items, initiallyOpen }: { items: AccordionItem[]; initiallyOpen?: string }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(initiallyOpen ? [initiallyOpen] : []));
+
+  // Un enlace a otra pregunta estando ya en la página (/ayuda#otra) también la abre.
+  useEffect(() => {
+    if (initiallyOpen) {
+      setOpen((current) => (current.has(initiallyOpen) ? current : new Set([...current, initiallyOpen])));
+    }
+  }, [initiallyOpen]);
 
   const toggle = (id: string) =>
     setOpen((current) => {

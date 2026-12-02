@@ -50,7 +50,7 @@ export function LoginPage() {
       footer={
         <>
           ¿No tienes cuenta?{' '}
-          <Link to={registerLink} className="sui-focus rounded text-sui-lime-300 underline-offset-4 hover:underline">
+          <Link to={registerLink} className="sui-focus rounded text-sui-lime-300 underline decoration-sui-lime-300/60 underline-offset-4 hover:decoration-sui-lime-300">
             Crear cuenta
           </Link>
         </>

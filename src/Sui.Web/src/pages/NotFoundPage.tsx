@@ -8,7 +8,7 @@ export function NotFoundPage() {
   return (
     <PageShell footer="compact">
       <div className="sui-container py-20 sm:py-28">
-        <p aria-hidden="true" className="text-[clamp(6rem,24vw,15rem)] font-extrabold leading-none tracking-[-0.07em] text-sui-moss-700">
+        <p aria-hidden="true" className="text-[clamp(6rem,24vw,15rem)] font-extrabold leading-none tracking-[-0.07em] text-sui-leaf-500">
           404
         </p>
         <h1 className="mt-6 text-3xl font-bold tracking-[-0.03em] text-sui-text sm:text-4xl">No encontramos esta página</h1>

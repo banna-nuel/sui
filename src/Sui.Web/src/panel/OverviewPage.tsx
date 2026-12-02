@@ -127,7 +127,7 @@ function PairPhoneStep({ guide, overview }: { guide: Guide; overview: DeviceOver
       description={
         guide.pair === 'done'
           ? 'Tu celular está enlazado con tu PC.'
-          : 'Obtén un código o un QR para la app de Sui en tu celular.'
+          : 'Con un código de un solo uso que vence a los 5 minutos.'
       }
     >
       <PairingStep overview={overview} blocker={guide.blocker} />
