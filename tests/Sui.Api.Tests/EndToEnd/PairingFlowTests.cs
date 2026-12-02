@@ -24,8 +24,8 @@ public class PairingFlowTests(SuiApiFactory factory) : IClassFixture<SuiApiFacto
         Assert.Equal(DeviceStatus.Active, device.Status);
 
         // 3. La web pide un código de emparejamiento.
-        var sessionResponse = await _api.PostAsync(
-            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken);
+        var sessionResponse = await factory.WhileDeviceOnlineAsync(device.Id, () => _api.PostAsync(
+            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken));
         Assert.Equal(HttpStatusCode.Created, sessionResponse.StatusCode);
         var pairing = await TestApi.ReadAsync<PairingSessionResponse>(sessionResponse);
 
@@ -60,8 +60,8 @@ public class PairingFlowTests(SuiApiFactory factory) : IClassFixture<SuiApiFacto
         var email = TestApi.NewEmail();
         var web = await _api.RegisterAndLoginAsync(email, ClientType.Web);
         var (registration, device) = await _api.RegisterAndClaimDeviceAsync(web.AccessToken);
-        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await _api.PostAsync(
-            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken));
+        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await factory.WhileDeviceOnlineAsync(device.Id, () => _api.PostAsync(
+            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken)));
         var mobile = await _api.LoginAsync(email, ClientType.Mobile);
         var link = await TestApi.ReadAsync<LinkDto>(await _api.PostAsync(
             "/api/pairing/redeem", new RedeemPairingCodeRequest { Code = pairing.Code }, mobile.AccessToken));
@@ -98,8 +98,8 @@ public class PairingFlowTests(SuiApiFactory factory) : IClassFixture<SuiApiFacto
         var email = TestApi.NewEmail();
         var web = await _api.RegisterAndLoginAsync(email, ClientType.Web);
         var (_, device) = await _api.RegisterAndClaimDeviceAsync(web.AccessToken);
-        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await _api.PostAsync(
-            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken));
+        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await factory.WhileDeviceOnlineAsync(device.Id, () => _api.PostAsync(
+            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = device.Id }, web.AccessToken)));
         var mobile = await _api.LoginAsync(email, ClientType.Mobile);
         await TestApi.ReadAsync<LinkDto>(await _api.PostAsync(
             "/api/pairing/redeem", new RedeemPairingCodeRequest { Code = pairing.Code }, mobile.AccessToken));
@@ -109,5 +109,39 @@ public class PairingFlowTests(SuiApiFactory factory) : IClassFixture<SuiApiFacto
         var webStatus = await TestApi.ReadAsync<PairingStatusResponse>(
             await _api.GetAsync("/api/pairing/status", web.AccessToken));
         Assert.Null(Assert.Single(webStatus.Devices).ActiveLink);
+    }
+
+    [Fact]
+    public async Task CreatingACode_NeedsTheAgentConnected()
+    {
+        var web = await _api.RegisterAndLoginAsync(TestApi.NewEmail(), ClientType.Web);
+        var (registration, device) = await _api.RegisterAndClaimDeviceAsync(web.AccessToken);
+        var request = new CreatePairingSessionRequest { DeviceId = device.Id };
+
+        var offline = await _api.PostAsync("/api/pairing/sessions", request, web.AccessToken);
+        Assert.Equal(HttpStatusCode.Conflict, offline.StatusCode);
+        Assert.Equal(ErrorCodes.DeviceOffline, await TestApi.ReadErrorCodeAsync(offline));
+
+        var token = await TestApi.ReadAsync<DeviceTokenResponse>(await _api.PostAsync("/api/devices/token",
+            new DeviceTokenRequest { DeviceId = registration.DeviceId, DeviceSecret = registration.DeviceSecret }));
+        await using var pc = await HubTestClient.ConnectAsync(factory, token.AccessToken);
+        Assert.Equal(HttpStatusCode.Created, (await _api.PostAsync("/api/pairing/sessions", request, web.AccessToken)).StatusCode);
+
+        // Al cerrar el agente, el PC vuelve a quedar sin conexión y no se pueden pedir más códigos.
+        await pc.StopAsync();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        HttpStatusCode status;
+        while (true)
+        {
+            status = (await _api.PostAsync("/api/pairing/sessions", request, web.AccessToken)).StatusCode;
+            if (status == HttpStatusCode.Conflict || DateTime.UtcNow > deadline)
+            {
+                break;
+            }
+
+            await Task.Delay(100);
+        }
+
+        Assert.Equal(HttpStatusCode.Conflict, status);
     }
 }

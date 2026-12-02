@@ -82,7 +82,7 @@ public sealed class PairingTestContext : IAsyncDisposable
         var jwt = Options.Create(new JwtOptions
         {
             SigningKey = "clave-jwt-para-pruebas-unitarias-de-32-caracteres",
-            RefreshReuseLeewaySeconds = 10,
+            RefreshReuseLeewaySeconds = new RefreshReuseLeeway { Web = 10, Mobile = 30 },
         });
         var links = new LinkService(db, Presence, Notifier, CreateAudit(db), Time);
         var service = new AuthService(
@@ -138,6 +138,9 @@ public sealed class PairingTestContext : IAsyncDisposable
         await using var db = Database.CreateContext();
         db.AddRange(user, webSession, mobileSession, device);
         await db.SaveChangesAsync();
+
+        // El caso normal para emparejar: un PC vinculado y con el agente conectado.
+        Presence.AddDeviceConnection(device.Id);
 
         // Cada cuenta usa una IP distinta para que los contadores por IP no se mezclen entre cuentas.
         return new TestAccount(user.Id, device.Id, webSession.Id, mobileSession.Id, $"203.0.113.{_accountCount}");

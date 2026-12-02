@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Sui.Api.Realtime;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -42,6 +44,25 @@ public class SuiApiFactory : WebApplicationFactory<Program>
                 ["RateLimits:AccountPerMinute"] = "1000",
                 ["RateLimits:AgentPerMinute"] = "1000",
             }));
+    }
+
+    /// <summary>
+    /// Ejecuta la acción con el PC marcado como conectado (sin abrir el hub) y lo desmarca al terminar.
+    /// Para pruebas que piden un código pero no tratan de la presencia; las que sí, conectan el PC
+    /// de verdad con HubTestClient.
+    /// </summary>
+    public async Task<T> WhileDeviceOnlineAsync<T>(Guid deviceId, Func<Task<T>> action)
+    {
+        var presence = Services.GetRequiredService<PresenceTracker>();
+        presence.AddDeviceConnection(deviceId);
+        try
+        {
+            return await action();
+        }
+        finally
+        {
+            presence.RemoveDeviceConnection(deviceId);
+        }
     }
 
     public override async ValueTask DisposeAsync()

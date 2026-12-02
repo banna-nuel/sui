@@ -86,8 +86,8 @@ public class AgentEndpointsTests(SuiApiFactory factory) : IClassFixture<SuiApiFa
         var registration = await RegisterPcAsync();
         await _api.PostAsync("/api/devices/claim", new ClaimDeviceRequest { ClaimToken = registration.ClaimToken }, web.AccessToken);
         var deviceToken = await DeviceTokenAsync(registration);
-        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await _api.PostAsync(
-            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = registration.DeviceId }, web.AccessToken));
+        var pairing = await TestApi.ReadAsync<PairingSessionResponse>(await factory.WhileDeviceOnlineAsync(registration.DeviceId, () => _api.PostAsync(
+            "/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = registration.DeviceId }, web.AccessToken)));
         var mobile = await _api.LoginAsync(email, ClientType.Mobile);
         await _api.PostAsync("/api/pairing/redeem", new RedeemPairingCodeRequest { Code = pairing.Code }, mobile.AccessToken);
 

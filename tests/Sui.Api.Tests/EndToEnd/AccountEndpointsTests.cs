@@ -265,7 +265,8 @@ public class AccountEndpointsTests(SuiApiFactory factory) : IClassFixture<SuiApi
     }
 
     private Task<HttpResponseMessage> CreateCodeAsync(string webAccessToken, Guid deviceId) =>
-        _api.PostAsync("/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = deviceId }, webAccessToken);
+        factory.WhileDeviceOnlineAsync(deviceId, () =>
+            _api.PostAsync("/api/pairing/sessions", new CreatePairingSessionRequest { DeviceId = deviceId }, webAccessToken));
 
     private async Task<List<DeviceOverviewDto>> ListDevicesAsync(string accessToken) =>
         await TestApi.ReadAsync<List<DeviceOverviewDto>>(await _api.GetAsync("/api/devices", accessToken));

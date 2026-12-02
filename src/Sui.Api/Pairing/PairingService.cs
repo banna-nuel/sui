@@ -69,6 +69,12 @@ public sealed class PairingService(
             throw Errors.DeviceNotActive();
         }
 
+        // Sin el agente conectado no hay con quién emparejar: el código vencería sin servir.
+        if (!presence.IsDeviceOnline(deviceId))
+        {
+            throw Errors.DeviceOffline();
+        }
+
         await ReplaceActiveSessionsAsync(deviceId);
 
         var code = await GenerateUnusedCodeAsync();

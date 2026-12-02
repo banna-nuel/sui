@@ -50,6 +50,9 @@ public static class Errors
     public static SuiException DevicePaused() =>
         new(StatusCodes.Status409Conflict, ErrorCodes.DevicePaused, "El agente del PC está en pausa. Reanúdalo para emparejar un celular.");
 
+    public static SuiException DeviceOffline() =>
+        new(StatusCodes.Status409Conflict, ErrorCodes.DeviceOffline, "Tu PC está sin conexión. Abre el agente de Sui para continuar.");
+
     public static SuiException ClaimTokenExpired() =>
         new(StatusCodes.Status400BadRequest, ErrorCodes.DeviceClaimTokenExpired, "El enlace para vincular el PC venció. Vuelve a abrirlo desde el PC.");
 

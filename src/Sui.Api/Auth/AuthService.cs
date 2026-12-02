@@ -137,7 +137,7 @@ public sealed class AuthService(
 
     /// <summary>
     /// Se presentó un token que ya se había rotado. Si es el inmediatamente anterior, llega dentro de
-    /// la ventana de tolerancia (Jwt:RefreshReuseLeewaySeconds) y su sucesor todavía no se usó, es un
+    /// la ventana de tolerancia de su cliente (Jwt:RefreshReuseLeewaySeconds:Web o :Mobile) y su sucesor todavía no se usó, es un
     /// reintento de red: se descarta el sucesor y se emite un par nuevo. En cualquier otro caso se
     /// asume robo y se revoca la sesión entera.
     /// </summary>
@@ -146,7 +146,7 @@ public sealed class AuthService(
         var successor = stored.ReplacedByTokenId is { } successorId
             ? await db.RefreshTokens.SingleOrDefaultAsync(t => t.Id == successorId)
             : null;
-        var leeway = TimeSpan.FromSeconds(jwtOptions.Value.RefreshReuseLeewaySeconds);
+        var leeway = jwtOptions.Value.RefreshReuseLeewaySeconds.For(stored.Session.ClientType);
         var isNetworkRetry = successor is { UsedAt: null, RevokedAt: null } && Now - stored.UsedAt!.Value <= leeway;
 
         if (!isNetworkRetry)

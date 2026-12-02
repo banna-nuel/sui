@@ -22,6 +22,7 @@ public static class ErrorCodes
     public const string DevicePaused = "device.paused";
     public const string DeviceClaimTokenExpired = "device.claim_token_expired";
     public const string DeviceAlreadyClaimed = "device.already_claimed";
+    public const string DeviceOffline = "device.offline";
 
     public const string PairingInvalidCode = "pairing.invalid_code";
     public const string PairingTooManyAttempts = "pairing.too_many_attempts";

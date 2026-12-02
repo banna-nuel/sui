@@ -278,4 +278,18 @@ public class PairingServiceTests
         Assert.Equal(expectedCode, error.Code);
         return error;
     }
+
+    [Fact]
+    public async Task CreateSession_WithThePcOffline_IsRejected()
+    {
+        await using var context = await PairingTestContext.CreateAsync();
+        var account = await context.CreateAccountAsync();
+        context.Presence.RemoveDeviceConnection(account.DeviceId);
+
+        var error = await Assert.ThrowsAsync<SuiException>(
+            () => context.WithPairingAsync(p => p.CreateSessionAsync(account.UserId, account.DeviceId)));
+
+        Assert.Equal(ErrorCodes.DeviceOffline, error.Code);
+        Assert.Equal(409, error.StatusCode);
+    }
 }

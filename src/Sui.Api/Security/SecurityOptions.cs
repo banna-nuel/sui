@@ -1,3 +1,4 @@
+using Sui.Shared.Auth;
 using System.ComponentModel.DataAnnotations;
 
 namespace Sui.Api.Security;
@@ -29,10 +30,27 @@ public sealed class JwtOptions
 
     /// <summary>
     /// Segundos durante los que reusar el refresh token inmediatamente anterior se trata como un
-    /// reintento de red y no como un robo (ver AuthService.RefreshAsync).
+    /// reintento de red y no como un robo (ver AuthService.RefreshAsync), según el cliente de la
+    /// sesión: Jwt:RefreshReuseLeewaySeconds:Web y Jwt:RefreshReuseLeewaySeconds:Mobile.
     /// </summary>
-    [Range(0, 120)]
-    public int RefreshReuseLeewaySeconds { get; set; } = 10;
+    public RefreshReuseLeeway RefreshReuseLeewaySeconds { get; set; } = new();
+}
+
+/// <summary>
+/// Tolerancia por tipo de cliente. La web reintenta poco y rápido; las redes móviles tardan más
+/// en reintentar (cambio de antena, Wi-Fi a datos), así que su ventana es más larga.
+/// </summary>
+public sealed class RefreshReuseLeeway
+{
+    public const int MaxSeconds = 120;
+
+    public int Web { get; set; } = 10;
+
+    public int Mobile { get; set; } = 30;
+
+    /// <summary>Ventana para ese cliente, siempre entre 0 y 120 segundos.</summary>
+    public TimeSpan For(ClientType client) =>
+        TimeSpan.FromSeconds(Math.Clamp(client == ClientType.Mobile ? Mobile : Web, 0, MaxSeconds));
 }
 
 /// <summary>
