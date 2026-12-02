@@ -41,7 +41,7 @@ export function RegisterPage() {
     }
   };
 
-  const loginLink = returnTo === '/' ? '/login' : `/login?volver=${encodeURIComponent(returnTo)}`;
+  const loginLink = returnTo === '/panel' ? '/login' : `/login?volver=${encodeURIComponent(returnTo)}`;
 
   return (
     <AuthLayout

@@ -4,6 +4,7 @@ import { TriangleAlert } from 'lucide-react';
 import hero from '../assets/tulipan-hero.webp';
 import { AmbientBackground } from '../components/AmbientBackground';
 import { Logo } from '../components/Logo';
+import { PageShell } from '../components/PageShell';
 
 interface AuthLayoutProps {
   title: string;
@@ -21,15 +22,17 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
         {/* En móvil se encuadra la parte de arriba para que se vea el capullo completo. */}
         <img src={hero} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_8%] lg:object-[68%_38%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent lg:bg-gradient-to-r lg:from-black/10 lg:via-black/35 lg:to-black" />
-        <p className="absolute bottom-12 left-12 hidden max-w-xs font-serif text-4xl leading-tight text-sui-text lg:block">
+        <p className="absolute bottom-12 left-12 hidden max-w-xs font-serif text-4xl italic leading-tight text-sui-text lg:block">
           Tu PC, a un mensaje de distancia.
         </p>
       </div>
       <main className="relative flex justify-center px-4 pb-12 sm:px-6 lg:items-center lg:py-12">
         <div className="sui-enter w-full max-w-sm">
-          <Logo />
-          <h1 className="mt-8 font-serif text-4xl text-sui-text">{title}</h1>
-          <p className="mt-2 text-sm text-sui-text-muted">{subtitle}</p>
+          <Link to="/" aria-label="Sui, volver al inicio" className="sui-focus inline-flex rounded-lg">
+            <Logo />
+          </Link>
+          <h1 className="mt-10 text-4xl font-bold tracking-[-0.035em] text-sui-text sm:text-5xl">{title}</h1>
+          <p className="mt-3 text-sm text-sui-text-muted">{subtitle}</p>
           <div className="mt-8">{children}</div>
           <div className="mt-6 text-sm text-sui-text-muted">{footer}</div>
         </div>
@@ -38,24 +41,14 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
   );
 }
 
-/** Páginas sencillas y centradas (/vincular, /emparejar, 404) sobre fondo negro limpio. */
+/** Páginas breves y centradas (/vincular, /emparejar): misma cabecera y pie que el resto. */
 export function CenteredPage({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <AmbientBackground />
-      <header className="border-b border-sui-moss-800">
-        <div className="mx-auto flex h-16 max-w-5xl items-center px-4 sm:px-6">
-          <Link to="/" className="sui-focus inline-flex rounded-lg" aria-label="Ir al inicio">
-            <Logo />
-          </Link>
-        </div>
-      </header>
-      <main className="flex flex-1 items-center justify-center px-4 pb-16 sm:px-6">
-        <div className="sui-enter w-full max-w-md rounded-[18px] border border-sui-moss-700 bg-sui-moss-950 p-6 sm:p-8">
-          {children}
-        </div>
-      </main>
-    </div>
+    <PageShell footer="compact">
+      <div className="sui-container flex justify-center py-14 sm:py-24">
+        <div className="sui-enter w-full max-w-md rounded-[18px] border border-sui-moss-700 bg-sui-moss-950 p-6 sm:p-8">{children}</div>
+      </div>
+    </PageShell>
   );
 }
 

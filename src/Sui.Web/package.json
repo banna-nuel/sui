@@ -10,7 +10,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "gen:api": "node scripts/gen-api.mjs",
-    "assets": "node scripts/build-assets.mjs"
+    "assets": "node scripts/build-assets.mjs",
+    "bundle:report": "node scripts/bundle-report.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

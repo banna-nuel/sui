@@ -1,6 +1,8 @@
 import { useSearchParams } from 'react-router';
-import { Smartphone } from 'lucide-react';
+import { Smartphone, TriangleAlert } from 'lucide-react';
+import { ButtonLink } from '../components/Button';
 import { CodeDisplay } from '../components/CodeDisplay';
+import { EmptyState } from '../components/EmptyState';
 import { formatPairingCode } from '../lib/format';
 import { CenteredPage } from './AuthLayout';
 
@@ -15,23 +17,24 @@ export function PairFallbackPage() {
 
   return (
     <CenteredPage>
-      <div className="text-sm text-sui-text-muted">
-        <div className="mb-5 grid size-12 place-items-center rounded-full border border-sui-moss-700 bg-sui-moss-900">
-          <Smartphone className="size-6 text-sui-lime-300" strokeWidth={1.75} aria-hidden />
-        </div>
-        <h1 className="mb-3 font-serif text-3xl text-sui-text">Abre la app de Sui en tu celular</h1>
-        {isValid ? (
-          <>
-            <p>Escanea el QR desde la app o escribe este código:</p>
-            <div className="my-6">
-              <CodeDisplay code={code} />
-            </div>
-            <p>Este enlace no empareja nada por sí solo: el código se canjea desde la app.</p>
-          </>
-        ) : (
-          <p>Este enlace no trae un código válido. Pide uno nuevo en el panel de Sui.</p>
-        )}
-      </div>
+      {isValid ? (
+        <EmptyState as="h1" icon={<Smartphone className="size-6 text-sui-lime-300" strokeWidth={1.75} aria-hidden />} title="Abre la app de Sui en tu celular">
+          <p>Escanea el QR desde la app o escribe este código:</p>
+          <div className="my-2">
+            <CodeDisplay code={code} />
+          </div>
+          <p>Este enlace no empareja nada por sí solo: el código se canjea desde la app.</p>
+        </EmptyState>
+      ) : (
+        <EmptyState
+          as="h1"
+          icon={<TriangleAlert className="size-6 text-sui-error" strokeWidth={1.75} aria-hidden />}
+          title="Este enlace no trae un código"
+          actions={<ButtonLink to="/panel">Pedir un código en el panel</ButtonLink>}
+        >
+          <p>Los códigos se piden desde el panel, con tu PC en línea, y vencen a los 5 minutos.</p>
+        </EmptyState>
+      )}
     </CenteredPage>
   );
 }

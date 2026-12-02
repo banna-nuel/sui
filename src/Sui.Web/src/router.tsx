@@ -1,32 +1,82 @@
+import { lazy, Suspense, useEffect } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
 import { useAuth } from './auth/AuthProvider';
 import { LoadingScreen } from './components/LoadingScreen';
 import { safeReturnPath } from './lib/format';
-import { ClaimPage } from './pages/ClaimPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { LoginPage } from './pages/LoginPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { PairFallbackPage } from './pages/PairFallbackPage';
-import { RegisterPage } from './pages/RegisterPage';
+
+/*
+ * Carga por rutas: cada página es un fragmento aparte. Las públicas (Inicio, Seguridad, Ayuda,
+ * login, registro) no descargan SignalR ni el generador de QR: esos solo llegan con el panel.
+ */
+const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const SecurityPage = lazy(() => import('./pages/SecurityPage').then((module) => ({ default: module.SecurityPage })));
+const HelpPage = lazy(() => import('./pages/HelpPage').then((module) => ({ default: module.HelpPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((module) => ({ default: module.LoginPage })));
+const RegisterPage = lazy(() => import('./pages/RegisterPage').then((module) => ({ default: module.RegisterPage })));
+const ClaimPage = lazy(() => import('./pages/ClaimPage').then((module) => ({ default: module.ClaimPage })));
+const PairFallbackPage = lazy(() => import('./pages/PairFallbackPage').then((module) => ({ default: module.PairFallbackPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })));
+const PanelLayout = lazy(() => import('./panel/PanelLayout').then((module) => ({ default: module.PanelLayout })));
+const OverviewPage = lazy(() => import('./panel/OverviewPage').then((module) => ({ default: module.OverviewPage })));
+const ActivityPage = lazy(() => import('./panel/ActivityPage').then((module) => ({ default: module.ActivityPage })));
 
 export const router = createBrowserRouter([
   {
-    element: <RequireSession />,
+    element: <RootLayout />,
     children: [
-      { path: '/', element: <DashboardPage /> },
-      { path: '/vincular', element: <ClaimPage /> },
+      { path: '/', element: <HomePage /> },
+      { path: '/seguridad', element: <SecurityPage /> },
+      { path: '/ayuda', element: <HelpPage /> },
+      { path: '/emparejar', element: <PairFallbackPage /> },
+      {
+        element: <RequireSession />,
+        children: [
+          { path: '/vincular', element: <ClaimPage /> },
+          {
+            path: '/panel',
+            element: <PanelLayout />,
+            children: [
+              { index: true, element: <OverviewPage /> },
+              { path: 'actividad', element: <ActivityPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/registro', element: <RegisterPage /> },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-  {
-    element: <GuestOnly />,
-    children: [
-      { path: '/login', element: <LoginPage /> },
-      { path: '/registro', element: <RegisterPage /> },
-    ],
-  },
-  { path: '/emparejar', element: <PairFallbackPage /> },
-  { path: '*', element: <NotFoundPage /> },
 ]);
+
+function RootLayout() {
+  return (
+    <>
+      <ScrollToTop />
+      <Suspense fallback={<LoadingScreen />}>
+        <Outlet />
+      </Suspense>
+    </>
+  );
+}
+
+/** Al cambiar de página se vuelve arriba (salvo enlaces a una sección: /ayuda#vincular). */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname, hash]);
+
+  return null;
+}
 
 /** Sin sesión, manda al login y recuerda a dónde volver. */
 function RequireSession() {
@@ -45,7 +95,7 @@ function RequireSession() {
   return <Outlet />;
 }
 
-/** Con sesión, /login y /registro llevan al dashboard (o a la ruta pendiente). */
+/** Con sesión, /login y /registro llevan al panel (o a la ruta pendiente). */
 function GuestOnly() {
   const { status } = useAuth();
   const [params] = useSearchParams();

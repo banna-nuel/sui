@@ -43,9 +43,9 @@ describe('formatRelativeTime', () => {
 describe('safeReturnPath', () => {
   it('solo acepta rutas internas', () => {
     expect(safeReturnPath('/vincular?d=abc')).toBe('/vincular?d=abc');
-    expect(safeReturnPath(null)).toBe('/');
-    expect(safeReturnPath('https://otro-sitio.com')).toBe('/');
-    expect(safeReturnPath('//otro-sitio.com')).toBe('/');
-    expect(safeReturnPath('/\\otro-sitio.com')).toBe('/');
+    expect(safeReturnPath(null)).toBe('/panel');
+    expect(safeReturnPath('https://otro-sitio.com')).toBe('/panel');
+    expect(safeReturnPath('//otro-sitio.com')).toBe('/panel');
+    expect(safeReturnPath('/\\otro-sitio.com')).toBe('/panel');
   });
 });

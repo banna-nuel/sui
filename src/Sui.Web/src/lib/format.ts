@@ -39,10 +39,13 @@ export function formatRelativeTime(isoDate: string, now: number = Date.now()): s
   return dayMonth.format(new Date(isoDate)).replace('.', '');
 }
 
+/** A dónde ir tras iniciar sesión si no hay una ruta pendiente. */
+export const DEFAULT_SIGNED_IN_PATH = '/panel';
+
 /** Solo rutas internas: evita que "?volver=" lleve a otro sitio. */
 export function safeReturnPath(value: string | null): string {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
-    return '/';
+    return DEFAULT_SIGNED_IN_PATH;
   }
 
   return value;

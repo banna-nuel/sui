@@ -1,6 +1,6 @@
 import { LogoMark } from './Logo';
 
-/** Estado de carga sobrio mientras se recupera la sesión. */
+/** Estado de carga sobrio mientras se recupera la sesión o llega una página. */
 export function LoadingScreen() {
   return (
     <div role="status" className="grid min-h-dvh place-items-center">
