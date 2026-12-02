@@ -114,14 +114,25 @@ La URL base se configura en la app móvil (se definirá en la Fase 4, en una pan
 
 ---
 
-## 6. Usar la web (Fase 2)
+## 6. Usar la web
 
 1. Arranca **"Sui (API + Web)"** con F5. Se abre http://localhost:5173.
-2. **Crear cuenta** (email y contraseña de al menos 10 caracteres). Entras al panel: "Aún no hay un PC vinculado".
+2. **Crear cuenta** (email y contraseña de al menos 10 caracteres). Entras al panel (`/panel`): la guía marca el paso 1, "Vincula tu PC", como el actual.
 3. Vincula un PC con el **agente real** (sección 6.1). El PC simulado (sección 7) sigue disponible para pruebas rápidas.
-4. En el panel: **Obtener código** muestra el código `XXXX-XXXX`, el QR y la cuenta regresiva de 5 minutos.
-5. El celular canjea el código (app móvil en la Fase 4; mientras tanto, bloque 7 de `src/Sui.Api/Sui.Api.http` con un login `Mobile`). La tarjeta pasa sola a "Celular enlazado" o "Celular conectado".
-6. En "Tu PC": **Pausar agente** / **Reanudar**, **Desconectar todo** y **Desvincular este PC** (pide confirmación; el agente vuelve a esperar que lo vincules). En "Actividad reciente", los últimos eventos.
+4. En el paso 2, "Empareja tu celular": **Obtener código** muestra el código `XXXX-XXXX`, el QR y la cuenta regresiva de 5 minutos. Con el PC sin conexión o en pausa, el botón está deshabilitado y explica por qué.
+5. El celular canjea el código (app móvil en la Fase 4; mientras tanto, bloque 7 de `src/Sui.Api/Sui.Api.http` con un login `Mobile`). El paso 2 pasa solo a "Celular enlazado" o "Celular conectado" y se marca como hecho.
+6. En "Tu PC": **Pausar agente** / **Reanudar** y, bajo "Acciones con cuidado", **Desconectar todo** y **Desvincular este PC** (piden confirmación; al desvincular, el agente vuelve a esperar que lo vincules). En "Actividad reciente", los últimos 5 eventos y **Ver todo**.
+
+Qué ver en cada ruta:
+
+| Ruta | Qué mirar |
+|---|---|
+| `/` | Inicio: la entrada con el tulipán, los tres pasos, lo que ya te protege, "Qué hay hoy" y el pie con la marca. Con sesión, "Ir al panel" |
+| `/seguridad` | Qué protege Sui hoy, por grupos, y lo que viene marcado como Próximamente |
+| `/ayuda` | Preguntas frecuentes (se abren con clic o con el teclado); `/ayuda#vincular` abre esa pregunta |
+| `/panel` | La guía de tres pasos en vivo: vincula el agente, pide un código, pausa, cierra el agente y mira cómo cambia todo sin recargar |
+| `/panel/actividad` | El historial por días; prueba los filtros Sesión, PC y Emparejamiento |
+| `/una-ruta-que-no-existe` | La página 404 |
 
 ## 6.1 Agente del PC (Fase 3)
 
@@ -163,10 +174,11 @@ node tools/dev/simulate-pc.mjs --name "Mi PC de pruebas" --web http://localhost:
 | Comando | Qué hace |
 |---|---|
 | `npm test` | Pruebas unitarias (Vitest): refresh de un solo vuelo, errores en español, formatos y decodificación del QR |
-| `npm run e2e` | Recorrido completo en **Microsoft Edge** (Playwright, no descarga navegadores) con el **agente real** (lo compila y lo lanza con una carpeta temporal y `SUI_AGENT_NO_BROWSER=1`). Levanta su propia API (puerto 5299, base `sui-e2e.db` nueva) y su propio Vite (5174): no choca con F5. Guarda capturas en `reportes/capturas/` |
+| `npm run e2e` | Sitio público y panel en **Microsoft Edge** (Playwright, no descarga navegadores) a 1440, 834 y 390 px, con auditoría de accesibilidad (axe) y el **agente real** (lo compila y lo lanza con una carpeta temporal y `SUI_AGENT_NO_BROWSER=1`). Levanta su propia API (puerto 5299, base `sui-e2e.db` nueva) y su propio Vite (5174): no choca con F5. Guarda capturas en `reportes/capturas/` |
 | `npm run gen:api` | Regenera los tipos de la API (`src/api/schema.d.ts`) desde OpenAPI. Requiere `Sui.Api` arrancada con el perfil **http**. Usa `openapi-typescript` con TypeScript 5 vía `npx` (TypeScript 7 no expone la API que necesita) |
 | `npm run assets` | Regenera logo, favicon, iconos de Android y el héroe WebP desde `assets/brand/` (usa Edge) |
 | `npm run build` | Compilación de producción (TypeScript estricto + Vite) |
+| `npm run bundle:report` | Peso del JavaScript que descarga cada ruta y comprobación de que las páginas públicas no cargan SignalR ni el QR |
 
 Estos comandos se ejecutan en una terminal dentro de `src/Sui.Web`. El uso diario (F5) no los necesita.
 

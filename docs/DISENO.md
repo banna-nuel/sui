@@ -78,12 +78,17 @@ Texto sobre botones de acento: negro sobre `lime-300` = 13.34; `moss-950` sobre 
 ## 4. Principios de estilo
 
 - **Tema oscuro único**, fondo negro puro. Sin modo claro en la v1.
-- **Resplandor como lenguaje, y escaso:** solo el botón principal, el indicador "en línea", el código de emparejamiento y el foco de los campos emiten un halo suave `--sui-glow` de baja opacidad. Si todo brilla, nada brilla.
+- **Resplandor como lenguaje, y escaso:** solo el botón principal, el indicador "en línea", el código de emparejamiento y el foco de los campos emiten un halo suave `--sui-glow` de baja opacidad. Si todo brilla, nada brilla. Un botón deshabilitado no brilla. En la cabecera, "Crear cuenta" e "Ir al panel" son secundarios para que el único halo de cada pantalla sea su acción principal.
 - **Superficies orgánicas y silenciosas:** tarjetas en `moss-950`/`moss-900`, borde fino `moss-700`, radio de 14 a 20 px. Sin sombras duras ni degradados chillones.
 - **Ambiente:** fondo de 20 a 40 partículas (luciérnagas o pétalos) en canvas, lentas y de baja opacidad. Se **desactivan con `prefers-reduced-motion`** y se **pausan con la pestaña oculta**. Nunca compiten con el contenido.
 - **Gota de rocío:** un destello pequeño en el borde de botones y tarjetas al pasar el cursor o enfocar. Nada pesado.
 - **Movimiento:** transiciones de 150 a 250 ms con curvas suaves; pulso lento del indicador "en línea"; entradas con desvanecido y desplazamiento ligero.
-- **Tipografía:** Instrument Serif para el logotipo y los titulares grandes (con moderación); Geist o Inter para toda la interfaz. Fuentes alojadas localmente.
+- **Tipografía (Fase 3.5):**
+  - **Titulares:** Geist 700-800, interletrado negativo (-0.03 a -0.05 em) e interlineado apretado (0.93 a 1.02). Tamaños fluidos con `clamp()`: la entrada de Inicio va de 46 a 116 px; los títulos de página, de 40 a 92 px; los de sección, de 32 a 60 px.
+  - **Acentos:** Instrument Serif en cursiva para una o dos palabras dentro de un titular ("Tu *panel*", "uno *a la vez*"), los enlaces "Ver todo", el titular del bloque de llamada a la acción, los días de la actividad y los cierres ("Eso es todo por ahora."). En crema; en lima solo en la entrada de Inicio.
+  - **Instrument Serif normal:** el logotipo y la marca enorme del pie.
+  - **Interfaz:** Geist. **Códigos y horas:** Geist Mono.
+  - Fuentes alojadas localmente (paquetes `@fontsource`, incluida la cursiva de Instrument Serif). Ningún titular desborda a 390 px (comprobado en el e2e y en las capturas).
 - **Iconos:** Lucide, trazo uniforme de 1.5 a 2 px, color `--sui-text-muted` por defecto y `--sui-lime-300` cuando están activos.
 - **Sin emojis** en ninguna parte.
 - **Imagen de referencia:** `tulipan-verde.png` optimizada (WebP/AVIF) con una capa oscura encima puede usarse como héroe en el login web y en la bienvenida del móvil. En el resto, fondo negro limpio.
@@ -123,7 +128,16 @@ Texto sobre botones de acento: negro sobre `lime-300` = 13.34; `moss-950` sobre 
 | `CodeDisplay` | Geist Mono, una sola línea, `glow` con halo; los lectores de pantalla lo oyen carácter a carácter |
 | `Countdown` | "El código vence en mm:ss"; el número que cambia no se anuncia: los lectores de pantalla oyen una vez la hora de vencimiento |
 | `Toast` y `ConfirmDialog` | Avisos en región `aria-live`; confirmación con el `<dialog>` nativo (foco atrapado y Escape). Como máximo 2 avisos (en móvil, solo el último), píldora compacta, 3.5 s, respetan el área segura inferior y **no capturan toques** |
-| `DeviceCard` (acciones) | **Pausar/Reanudar** (secundario) y **Desconectar todo** (peligro) van en una fila que se parte en dos cuando no caben, sin cortar el texto. Debajo, separada por una línea, la acción secundaria **Desvincular este PC**: botón fantasma en `--sui-error`, siempre con confirmación ("Tendrás que volver a vincularlo desde el agente") |
+| `DeviceCard` ("Tu PC") | Nombre, estado y **Pausar/Reanudar** (secundario, ancho completo). Debajo de una línea discontinua, bajo "Acciones con cuidado", **Desconectar todo** (peligro) y **Desvincular este PC** (fantasma en `--sui-error`), siempre con confirmación |
+| `NavPills` | Navegación en píldoras de 40 px de alto. Activa: `--sui-lime-300` con texto negro y `aria-current="page"`. Resto: borde `--sui-moss-700` y texto `--sui-text-muted`. En móvil van en una segunda fila y se desplazan en horizontal si no caben |
+| `SiteHeader` / `PageShell` | Cabecera común (logo a Inicio, píldoras al centro, acceso o cuenta a la derecha), enlace "Saltar al contenido", fondo de partículas y pie. Píldoras públicas: Inicio, Seguridad, Ayuda. Del panel: Resumen, Actividad, Ayuda |
+| `SectionHeader` / `Accent` / `PageIntro` | Titular grueso con un acento en cursiva y, a la derecha, "Ver todo" en Instrument Serif cursiva lima con flecha. `PageIntro`: entrada centrada de las páginas públicas; `PanelTitle`: título del panel alineado a la izquierda |
+| `StepCard` | Paso numerado con estado visible en texto: **Hecho** (número cambiado por un check lima), **Ahora** (borde lima, una sola acción principal), **Pendiente** y **Próximamente** (candado, título atenuado). Sin estado, es un paso informativo (Inicio) |
+| `CtaBlock` | Bloque grande en `--sui-cream`, radio 28 px, titular en Instrument Serif cursiva negra y un único botón oscuro (variante `dark`, foco negro). Uno por página, casi al final |
+| `WordmarkFooter` | Frase, enlaces pequeños en dos columnas y "sui" enorme (Instrument Serif, `clamp(144px, 40vw, 544px)`) recortado por abajo. En el panel, versión compacta sin la marca |
+| `Accordion` | Botón por pregunta con `aria-expanded`/`aria-controls`; Tab, Enter y Espacio. Varias abiertas a la vez. `/ayuda#id` abre esa pregunta |
+| `EmptyState` | Icono en círculo, título, explicación y acciones. Errores de `/vincular` y `/emparejar`, actividad vacía y filtros sin resultados |
+| `FeatureCard` | Icono lima en círculo, título y una o dos líneas. Rejillas de Inicio |
 
 Animaciones de 150 a 250 ms; todas se anulan con `prefers-reduced-motion`. Iconos solo de Lucide, con trazo de 1.5 a 1.75 px.
 
@@ -135,3 +149,43 @@ Animaciones de 150 a 250 ms; todas se anulan con `prefers-reduced-motion`. Icono
 - Verificado de dos formas:
   - **Vitest:** se rasteriza la matriz y se decodifica con `jsqr`, en 26 contenidos distintos.
   - **e2e en Edge:** se dibuja en un canvas el QR que se ve en pantalla y se decodifica.
+
+## 9. Ritmo, rejilla y espacios (Fase 3.5)
+
+Referencia de estructura: `docs/REFERENCIA-FIGMA.md`. Utilidades en `src/Sui.Web/src/index.css` (capa `components`, ajustables con Tailwind).
+
+- **Escala de espacios** (base 4 px): 4, 8, 12, 16, 24, 32, 40, 48, 64, 96 y 128 px. Dentro de una tarjeta, 16 a 24 px; entre tarjetas, 16 a 24 px; entre secciones, mucho más.
+- **Entre secciones** (`sui-section`): 64 px en móvil, 96 en tablet y 128 en escritorio.
+- **Ancho de contenido** (`sui-container`): máximo 1248 px, con márgenes de 16 px (móvil), 24 px (tablet) y 40 px (escritorio). El texto corrido no pasa de unos 70 caracteres por línea (`max-w-xl` a `max-w-2xl`).
+- **Rejilla** (`sui-grid`): 4 columnas en móvil, 8 desde 768 px y 12 desde 1024 px; 16 px de separación en móvil y 24 px desde tablet. Patrones habituales: tarjetas de 3 o 4 por fila en escritorio y 2 en tablet; filas "título a la izquierda (4 columnas) y contenido a la derecha (7 columnas)" en Seguridad, Ayuda y "Qué hay hoy".
+- **Comprobado en 1440, 834 y 390 px:** el e2e captura cada pantalla en los tres anchos y la revisión mide que nada desborde en horizontal.
+
+## 10. Mapa de pantallas (Fase 3.5)
+
+| Ruta | Pantalla | Composición |
+|---|---|---|
+| `/` | Inicio | Entrada con el tulipán y titular enorme; "Cómo funciona" (3 pasos); "Lo que ya te protege" (4 tarjetas); "Qué hay hoy" (tabla Disponible / Próximamente); bloque crema; pie con la marca |
+| `/seguridad` | Seguridad | Título centrado; filas Tu cuenta, Tu PC, Tu celular, Lo que ves y Próximamente; bloque crema hacia la ayuda |
+| `/ayuda` | Ayuda | Título centrado; acordeones "Primeros pasos" y "Si algo no va"; bloque crema |
+| `/login`, `/registro` | Acceso | Pantalla dividida con el tulipán; el logo vuelve a Inicio |
+| `/panel` | Resumen | Guía de tres pasos (una sola acción principal), "Tu PC" y actividad reciente con "Ver todo" |
+| `/panel/actividad` | Actividad | Filtros (Todo, Sesión, PC, Emparejamiento), días agrupados, "Cargar más" y cierre en cursiva |
+| `/vincular`, `/emparejar` | Páginas breves | Misma cabecera; contenido en una tarjeta centrada con `EmptyState` |
+| otra | 404 | "404" grande y decorativo, título, enlaces a Inicio (y al panel con sesión) |
+
+## 11. Reglas de honestidad del contenido
+
+- Solo se describe lo que hoy funciona. Cada afirmación de Seguridad y de Ayuda se comprobó contra `docs/ARQUITECTURA.md` y el comportamiento real (por ejemplo: códigos de 5 minutos y un solo uso, 5 intentos en 15 minutos, un celular por PC, DPAPI, https fuera de este equipo, logs de 7 días).
+- Lo que todavía no existe va marcado **Próximamente** (insignia crema): la app para Android, el chat con el PC y sus herramientas permitidas, el instalador y el aviso de Windows al vincular.
+- Sin cifras inventadas, testimonios, logos de clientes ni promesas de tiempos ("en dos minutos").
+- Trato de tú, español neutro, sin emojis.
+
+## 12. Accesibilidad verificada (Fase 3.5)
+
+- Auditoría automática con `@axe-core/playwright` 4.14.0 (WCAG 2.0, 2.1 y 2.2, niveles A y AA) en 13 páginas y estados: Inicio, Seguridad, Ayuda, login, registro, 404, `/emparejar`, `/vincular` y el Resumen sin PC, con el PC en línea, con código y sin conexión, más Actividad. Resultado: **0 violaciones de cualquier impacto**.
+- Corregido gracias a la auditoría:
+  - "Ver todo" de la actividad: su nombre accesible empieza por el texto visible (WCAG 2.5.3).
+  - Los enlaces dentro de un párrafo van subrayados, no solo en lima (WCAG 1.4.1).
+  - El "404" decorativo pasa a `--sui-leaf-500` (más de 3:1).
+- **Navegación:** `aria-current="page"` en la píldora activa, enlace "Saltar al contenido", orden de tabulación natural (cabecera, contenido, pie), foco visible (anillo lima; negro sobre el bloque crema).
+- **Cambios de estado anunciados:** el estado del PC y el del paso 2 están en regiones `aria-live="polite"`. Los avisos también.

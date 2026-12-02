@@ -178,7 +178,7 @@ Entidades de la sección 6 del prompt, con estos ajustes:
 - Contraseñas: `PasswordHasher` de ASP.NET Core Identity (PBKDF2). Mínimo 10 caracteres y máximo 128, sin reglas de composición.
 - **Token de acceso:** JWT HS256 de 15 minutos. Claims: `sub` (usuario o PC), `sui_actor` (`user` o `device`), `sid` (sesión) y `sui_client` (`Web` o `Mobile`).
 - **Refresh token:** 256 bits aleatorios, 30 días y **rotativo**. Cada uso lo invalida y emite otro. Si llega uno ya usado, se asume robo y se revoca la sesión entera, incluido el enlace del celular.
-- **Tolerancia a reintentos de red (Fase 3):** si se presenta el token **inmediatamente anterior** dentro de `Jwt:RefreshReuseLeewaySeconds` (10 s) y su sucesor **todavía no se usó**, no es robo sino un reintento (la respuesta anterior se perdió en la red): se descarta el sucesor y se emite un par nuevo, y queda en la auditoría como `auth.refresh_retry_accepted`. Fuera de esa ventana, o si el sucesor ya se usó, se revoca la sesión como antes. Presentar el sucesor descartado da 401 pero **no** revoca la sesión. Cada token guarda `ReplacedByTokenId` y `RevokedAt`; `UsedAt` y `RevokedAt` son tokens de concurrencia, así que de dos refresh simultáneos con el mismo token gana uno y el otro recibe 401, sin revocar la sesión.
+- **Tolerancia a reintentos de red (Fase 3):** si se presenta el token **inmediatamente anterior** dentro de la ventana de su cliente (`Jwt:RefreshReuseLeewaySeconds:Web`, 10 s, y `Jwt:RefreshReuseLeewaySeconds:Mobile`, 30 s: las redes móviles tardan más en reintentar) y su sucesor **todavía no se usó**, no es robo sino un reintento (la respuesta anterior se perdió en la red): se descarta el sucesor y se emite un par nuevo, y queda en la auditoría como `auth.refresh_retry_accepted`. Fuera de esa ventana, o si el sucesor ya se usó, se revoca la sesión como antes. Presentar el sucesor descartado da 401 pero **no** revoca la sesión. Cada token guarda `ReplacedByTokenId` y `RevokedAt`; `UsedAt` y `RevokedAt` son tokens de concurrencia, así que de dos refresh simultáneos con el mismo token gana uno y el otro recibe 401, sin revocar la sesión.
 - **Web: refresh token en cookie `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/auth`**, y el token de acceso solo en memoria. Motivo: un script inyectado (XSS) no puede leer la cookie, así que no puede robar la sesión larga. `SameSite=Strict` bloquea el envío desde otros sitios (CSRF). Requisito: la web y la API deben estar en el mismo sitio. En desarrollo lo garantiza el proxy de Vite; en producción, mismo dominio o subdominios (Fase 8).
 - **Móvil:** refresh token en el cuerpo, para guardarlo en `SecureStorage`.
 - **Agente:** `deviceId` + secreto, que se cambian por un token de PC de 15 minutos.
@@ -193,6 +193,7 @@ Entidades de la sección 6 del prompt, con estos ajustes:
 - **Límite de intentos:** 5 fallos en 15 minutos por usuario **y** por IP bloquean el canje, incluso con un código correcto, hasta que pasa la ventana (`429` con `Retry-After`). Además hay un límite general de peticiones por minuto.
 - Concurrencia: `Status` es token de concurrencia. Si dos celulares canjean el mismo código a la vez, solo uno gana.
 - En la v1, un PC tiene un celular enlazado y un celular un PC: canjear un código nuevo revoca los enlaces anteriores de ese PC y de esa sesión móvil, y avisa por el hub.
+- **PC sin conexión (Fase 3.5):** no se puede pedir un código si el agente no está conectado al hub: `409` con `code: device.offline` ("Tu PC está sin conexión. Abre el agente de Sui para continuar."). Un código así vencería sin servir. La web deshabilita el botón con el mismo mensaje.
 
 ### 6.6 Presencia en tiempo real
 
@@ -239,10 +240,11 @@ Entidades de la sección 6 del prompt, con estos ajustes:
 | `auth/` | `session.ts` (token en memoria y refresh de un solo vuelo) y `AuthProvider.tsx` (estado de sesión para React) |
 | `realtime/` | `events.ts` (eventos del hub escritos a mano, espejo de `Sui.Shared/Realtime`) y `PresenceProvider.tsx` (conexión SignalR) |
 | `lib/` | Formatos, QR, consultas de TanStack Query y almacenamiento del código vigente |
-| `components/` | Componentes propios: `Button`, `Card`, `TextField`, `StatusIndicator`/`Badge`, `Logo`, `AmbientBackground`, `CodeDisplay`, `QrTile`, `Countdown`, `Toast`, `ConfirmDialog` y `LoadingScreen` |
-| `pages/` y `dashboard/` | Pantallas y tarjetas del panel |
+| `components/` | Componentes propios: los de la Fase 2 (`Button`/`ButtonLink`, `Card`, `TextField`, `StatusIndicator`/`Badge`, `Logo`, `AmbientBackground`, `CodeDisplay`, `QrTile`, `Countdown`, `Toast`, `ConfirmDialog`, `LoadingScreen`) y los de la Fase 3.5 (`PageShell`, `SiteHeader`, `NavPills`, `WordmarkFooter`, `SectionHeader`, `PageIntro`, `StepCard`, `CtaBlock`, `FeatureCard`, `Accordion`, `EmptyState`) |
+| `pages/` | Inicio, Seguridad, Ayuda, login, registro, `/vincular`, `/emparejar` y 404 |
+| `panel/` | `PanelLayout` (conexión en vivo), Resumen (`OverviewPage`, `PairingStep`, `DeviceCard`, `RecentActivity`) y Actividad |
 
-Rutas: `/login`, `/registro` (si ya hay sesión, llevan al panel), `/` (panel), `/vincular?d=` (requiere sesión; sin ella, va al login y vuelve), `/emparejar?c=` (respaldo del QR: **no canjea nada**) y 404.
+Rutas: ver la sección 7.6.
 
 ### 7.2 Autenticación en el cliente
 
@@ -254,7 +256,7 @@ Rutas: `/login`, `/registro` (si ya hay sesión, llevan al panel), `/` (panel), 
 
 ### 7.3 Tiempo real
 
-- Mientras el panel está abierto, `PresenceProvider` mantiene la conexión a `/hubs/presence`, con reconexión automática con espera creciente y un aviso discreto mientras se reconecta.
+- Mientras el panel está abierto, `PresenceProvider` mantiene la conexión a `/hubs/presence` (lo monta `panel/PanelLayout.tsx`: la conexión sigue viva al pasar de Resumen a Actividad y no existe en las páginas públicas), con reconexión automática con espera creciente y un aviso discreto mientras se reconecta.
 - Cada evento actualiza al instante el caché de TanStack Query (`patchDevice`) y además pide de nuevo el estado a la API. La API es la fuente de verdad: refrescar la página reconstruye lo mismo.
 - **El código de emparejamiento** solo llega en claro al generarlo (la API guarda el hash). Para que recargar la pestaña lo siga mostrando, se guarda en `sessionStorage` (solo esa pestaña) hasta que vence. Solo se muestra si coincide con el código que la API tiene pendiente; así, un código canjeado, invalidado por la pausa o reemplazado desde otra pestaña desaparece. Otra pestaña ve "hay un código activo en otra pestaña" y puede generar otro.
 
@@ -266,6 +268,35 @@ Rutas: `/login`, `/registro` (si ya hay sesión, llevan al panel), `/` (panel), 
 ### 7.5 Herramienta de desarrollo
 
 `tools/dev/simulate-pc.mjs` simula un PC (registro, vinculación y presencia) implementando lo mínimo del protocolo JSON de SignalR sobre WebSocket, sin dependencias. Solo para desarrollo. Desde la Fase 3 el recorrido e2e usa el **agente real**; del simulador solo usa `connectToPresenceHub` para hacer de celular.
+
+### 7.6 Mapa de rutas y carga diferida (Fase 3.5)
+
+| Ruta | Acceso | Pantalla |
+|---|---|---|
+| `/` | Pública | Inicio. Con sesión, el botón principal es "Ir al panel" |
+| `/seguridad`, `/ayuda` | Públicas (también con sesión) | Seguridad y Ayuda (`/ayuda#id` abre una pregunta) |
+| `/login`, `/registro` | Sin sesión (con sesión, llevan a `?volver=` o a `/panel`) | Acceso |
+| `/panel` | Con sesión | Resumen: guía de tres pasos, Tu PC y actividad reciente |
+| `/panel/actividad` | Con sesión | Historial agrupado por día, con filtros por tipo |
+| `/vincular?d=` | Con sesión (sin ella, login y vuelta) | Vincular el PC |
+| `/emparejar?c=` | Pública | Respaldo del QR: **no canjea nada** |
+| otra | Pública | 404 |
+
+- Sin sesión, `/panel` y `/vincular` llevan a `/login?volver=<ruta>`. Tras iniciar sesión se vuelve ahí; si no hay ruta pendiente, a `/panel`. Las rutas antiguas no tienen redirección (aún no hay usuarios).
+- **Carga diferida:** cada página es un fragmento (`React.lazy`) que se descarga al entrar. SignalR (`@microsoft/signalr`) solo lo importa `PresenceProvider`, y este solo `PanelLayout`. El generador de QR (`qrcode`) solo lo importa `QrTile`, usado únicamente por el paso 2 del Resumen.
+- **Peso medido** (`npm run bundle:report`: JavaScript que descarga cada ruta, entrada incluida, sin comprimir y con gzip):
+
+| Ruta | Antes (un solo paquete) | Después | ¿SignalR? | ¿QR? |
+|---|---|---|---|---|
+| `/` | 494.5 kB (152.5 gzip) | 389.3 kB (126.4 gzip) | no | no |
+| `/seguridad` | 494.5 kB | 389.1 kB (126.9 gzip) | no | no |
+| `/ayuda` | 494.5 kB | 386.1 kB (125.2 gzip) | no | no |
+| `/login`, `/registro` | 494.5 kB | 382.0 kB (123.9 gzip) | no | no |
+| `/vincular` | 494.5 kB | 384.5 kB (124.6 gzip) | no | no |
+| `/panel` | 494.5 kB | 491.2 kB (157.1 gzip) | sí | sí |
+| `/panel/actividad` | 494.5 kB | 448.5 kB (141.3 gzip) | sí | no |
+
+  El script falla si una página pública llega a descargar SignalR o el QR. La mayor parte del resto es React, React Router y TanStack Query, comunes a todas las rutas.
 
 ## 8. Agente del PC (Fase 3)
 
