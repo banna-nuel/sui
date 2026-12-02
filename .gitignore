@@ -500,3 +500,6 @@ src/Sui.Web/dist/
 # Frontend: resultados de pruebas de Playwright
 src/Sui.Web/test-results/
 src/Sui.Web/playwright-report/
+
+# Material de referencia de terceros (Prompt 04): no se versiona.
+INS/figma/
